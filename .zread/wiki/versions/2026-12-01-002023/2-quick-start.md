@@ -99,7 +99,7 @@ class _CounterState extends TuiScreenState {
 
   @override
   void onKey(KeyboardEvent event) {
-    if (event.logicalKey == LogicalKey.character('j')) {
+    if (event.logicalKey == LogicalKey.fromCharacter('j')) {
       _count++;
       setState(() {});
     }

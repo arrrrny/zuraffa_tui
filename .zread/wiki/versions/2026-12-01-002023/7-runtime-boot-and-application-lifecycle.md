@@ -1,72 +1,59 @@
-This page explains how a Zuraffa application moves from process entry to a running terminal UI, and then through orderly shutdown. It focuses on the boot sequence, lifecycle invariants, dependency construction, and the boundary between framework runtime behavior and application root behavior.
+This page explains how a Zuraffa application moves from a `main` entry point to a running terminal UI, and then through orderly shutdown. It focuses on the boot sequence, the TTY contract, how dependencies are resolved, and the boundary between the plugin's runtime behavior and the caller's root screen.
 
-## Architectural Hypothesis
-The boot architecture is a **thin process adapter over a stateful runtime coordinator**. The executable does not construct widgets or manage state directly; it delegates to `ZuraffaRuntime`, which owns dependency resolution, root creation, binding initialization, and terminal resource cleanup. The lifecycle can be modeled as a one-way state machine with three terminal phases: `unmounted`, `running`, and `stopped`.
+## Architectural Overview
+The boot architecture is a **thin, single-shot entry point over nocterm's engine**. The caller does not manage the terminal, the event loop, or teardown; it hands a root `Screen` to `ZuraffaTui.run`, which resolves defaults, enforces the interactive-terminal contract, wraps the screen in an internal root component, and gives control to `nocterm.runApp`. The plugin owns the application lifecycle; the caller only supplies the root screen and optional configuration.
 
 ```mermaid
 flowchart TD
-    A[bin/zuraffa_tui.dart main] --> B[ZuraffaRuntime]
-    B --> C[construct ZuraffaDependencies]
-    C --> D[resolve ZuraffaApp root]
-    D --> E[create AppRuntimeBinding]
-    E --> F[bind root]
-    F --> G[Terminal.initialize]
-    G --> H[ZuraffaTheaterApp.runApp]
-    H --> I[run root with ZuraffaAppScope]
-    I --> J[await done]
-    J --> K[stop]
-    K --> L[dispose binding]
-    L --> M[Terminal.dispose]
+    A[caller main] --> B[ZuraffaTui.run rootScreen]
+    B --> C[resolve di / theme / keys defaults]
+    C --> D{TtyGuard.requireTty}
+    D -->|not a TTY| E[throw TuiNonTtyException]
+    D -->|TTY ok| F[wrap in _ZuraffaTuiRoot]
+    F --> G[nocterm.runApp enableHotReload false]
+    G --> H[render root Screen.build]
+    H --> I[await shutdown]
 ```
 
-Sources: [zuraffa_tui.dart](bin/zuraffa_tui.dart#L1-L3), [runtime.dart](lib/src/runtime/runtime.dart#L1-L10), [app_lifecycle.dart](lib/src/runtime/app_lifecycle.dart#L1-L103)
+Sources: [zuraffa_tui.dart](lib/src/runtime/zuraffa_tui.dart#L41-L76), [tty_guard.dart](lib/src/edge/tty_guard.dart#L57-L83)
 
-## Process Entrypoint and Runtime Ownership
-The process entrypoint is intentionally minimal: `main` creates a `ZuraffaRuntime` and awaits `run`. This means runtime boot is not triggered implicitly by widget construction; it begins only when the executable invokes the runtime coordinator. The same runtime object owns both startup and teardown, which makes the process boundary and the application lifecycle boundary effectively aligned.
+## Process Entrypoint
+The package ships a companion CLI at `bin/zuraffa_tui.dart`, but that binary is **not** the TUI boot path — it is the `zuraffa_tui` command runner (`theater` command today). A TUI application boots by calling `ZuraffaTui.run(rootScreen, {di, theme, keys})` from its own `main`; the runtime is a library entry point, not something the CLI starts on your behalf.
 
-The runtime constructor accepts an optional `ZuraffaDependencies` instance and otherwise creates one internally. This preserves a simple default path for applications while allowing tests or advanced composition roots to inject a custom dependency graph before boot. The runtime also stores an optional `ZuraffaApp` root, so root resolution can be deferred until mount.
+Sources: [zuraffa_tui.dart](bin/zuraffa_tui.dart#L1-L28), [zuraffa_tui.dart](lib/src/runtime/zuraffa_tui.dart#L44-L54)
 
-Sources: [zuraffa_tui.dart](bin/zuraffa_tui.dart#L1-L3), [runtime.dart](lib/src/runtime/runtime.dart#L12-L28)
+## Configuration Resolution
+`run` resolves three optional inputs to concrete defaults before any terminal work begins. Each `null` argument falls back to a documented default, so the minimal call `ZuraffaTui.run(screen)` is fully valid while production callers can inject their own composition.
 
-## Lifecycle State Model
-`ZuraffaRuntime` uses `_LifecycleState` to enforce a **single-shot lifecycle**. The valid transition path is `unmounted → running → stopped`; calls to `run` after `running` or `stopped` throw `AppLifecycleException`, and `stop` before mount is a no-op. The private `_mounted` flag is separate from the public state and is used to make binding disposal and terminal cleanup idempotent.
-
-| State | Meaning | Allowed transition |
+| Parameter | Default when `null` | Contract |
 |---|---|---|
-| `unmounted` | Runtime constructed, not yet mounted | `run` to `running` |
-| `running` | Root bound and terminal active | `stop` to `stopped` |
-| `stopped` | Terminal resources released | none |
+| `di` | `ZuraffaDIContainer()` (wraps `GetIt.instance`) | Caller's existing container; the TUI never creates its own (FR-008) |
+| `theme` | `ZuraffaTuiTheme.defaultTheme()` | Shared theme applied to every screen (FR-005) |
+| `keys` | `KeyBindings.defaults()` | Canonical bindings with plugin/app override precedence (FR-006) |
 
-Sources: [app_lifecycle.dart](lib/src/runtime/app_lifecycle.dart#L1-L16), [app_lifecycle.dart](lib/src/runtime/app_lifecycle.dart#L30-L34), [app_lifecycle.dart](lib/src/runtime/app_lifecycle.dart#L91-L103)
+Sources: [zuraffa_tui.dart](lib/src/runtime/zuraffa_tui.dart#L55-L57), [tui_di_resolver.dart](lib/src/di/tui_di_resolver.dart#L29-L44)
+
+## The TTY Contract
+Before constructing any component, `run` calls `const TtyGuard().requireTty()`. The guard checks `stdout.supportsAnsiEscapes` and `stdout.hasTerminal`; when stdout is piped or redirected it throws `TuiNonTtyException` with an actionable message instead of hanging or corrupting output (FR-009). Apps that prefer a non-interactive fallback call `isTty()` directly and branch. Engine-init and resize edge cases surface as `TuiEngineInitException` and `ResizeHandler` respectively, all under the common `TuiException` base so a caller can catch the family with one handler.
+
+Sources: [tty_guard.dart](lib/src/edge/tty_guard.dart#L18-L83), [zuraffa_tui.dart](lib/src/runtime/zuraffa_tui.dart#L59-L63)
 
 ## Mount Sequence
-Mounting is the phase where the runtime turns configuration into an active application graph. The sequence is deterministic: resolve the root from dependency injection if one was not supplied, create `AppRuntimeBinding`, bind the root, initialize the terminal, and hand the bound app to `ZuraffaTheaterApp.runApp`. The `done` future returned by `runApp` becomes the lifecycle’s completion signal.
+Once the guard passes, `run` constructs an internal `_ZuraffaTuiRoot` around the caller's screen, passing the resolved `di`, `theme`, and `keys`. It then awaits `nocterm.runApp(wrapped, enableHotReload: false)`. nocterm owns the actual terminal I/O and event loop; the returned `Future` completes when the TUI shuts down — because the user triggered the standard quit action, because `di`'s root `CancelToken` was cancelled, or because of an unrecoverable error.
 
-This ordering matters because the root must be bound before terminal initialization, and the terminal must be initialized before the app can run. The runtime does not catch failures in this sequence; any mount error propagates to the caller and leaves state transition handling to the outer `run` method.
+This ordering matters: defaults are resolved first, the TTY contract is enforced second, and only then is the root wrapped and handed to the engine. The runtime does not catch failures in this sequence — a guard or engine failure propagates to the caller.
 
-Sources: [runtime.dart](lib/src/runtime/runtime.dart#L37-L48), [runtime.dart](lib/src/runtime/runtime.dart#L50-L75)
+Sources: [zuraffa_tui.dart](lib/src/runtime/zuraffa_tui.dart#L65-L75)
 
-## Dependency Graph Construction
-The default dependency graph is assembled in layers. `ZuraffaDependencies` first registers core services, then theme, bindings, and finally widgets. Core registration includes the key action registry, focus manager, and theme controller; binding registration adds the runtime binding and the three higher-level binding implementations; widget registration covers the built-in widget set.
+## The Root Wrapper and Session Scope
+`_ZuraffaTuiRoot` is a private `nocterm.StatelessComponent` that mounts the TUI session scope above the caller's root screen. Its `build` returns a `nocterm.Builder` around the child, so descendant `Screen`s resolve `Theme.of(context)`, `KeyBindings.of(context)`, and `ZuraffaDIContainer.of(context)` from their `nocterm.BuildContext` without global access. The wrapper is the single seam where the plugin injects its cross-cutting services into the widget tree.
 
-| Layer | Representative registrations |
-|---|---|
-| Core | `ZuraffaKeyActionRegistry`, `FocusManager`, `ZuraffaThemeController` |
-| Theme | `ZuraffaTheme`, `ZuraffaThemeColors`, `ZuraffaThemeMetrics` |
-| Bindings | `AppRuntimeBinding`, `StreamBinding`, `RepositoryBinding`, `UseCaseBinding` |
-| Widgets | `ZuraffaTable`, `ZuraffaGrid`, `ZuraffaProgressBar`, `ZuraffaButton` |
-
-Sources: [dependencies.dart](lib/src/di/dependencies.dart#L7-L72), [dependencies.dart](lib/src/di/dependencies.dart#L74-L112), [dependencies.dart](lib/src/di/dependencies.dart#L114-L137)
-
-## Root Resolution and Application Scope
-If no root is injected, the runtime resolves `ZuraffaApp` through `GetIt`. Once the root exists, `bind` stores it and initializes all bindings currently registered in the dependency container. The run phase then wraps the root in `ZuraffaAppScope`, which publishes the `AppRuntimeBinding` and `ZuraffaDependencies` through inherited widgets. This makes runtime services available to the widget subtree without requiring global access from every widget.
-
-Sources: [runtime.dart](lib/src/runtime/runtime.dart#L50-L56), [app_runtime_binding.dart](lib/src/runtime/app_runtime_binding.dart#L5-L13), [app_scope.dart](lib/src/runtime/app_scope.dart#L5-L20)
+Sources: [zuraffa_tui.dart](lib/src/runtime/zuraffa_tui.dart#L78-L101)
 
 ## Shutdown and Resource Invariants
-Shutdown is explicit and ordered. `stop` checks `_mounted`, disposes the binding, resets `_mounted`, and disposes the terminal exactly once. Because `_mounted` is cleared before terminal disposal, repeated stop calls are safe. The binding’s `dispose` method is also idempotent and only disposes the runtime binding when it is the active instance, which prevents accidental teardown of a newer binding generation.
+Shutdown is owned by nocterm: `runApp` returns a `Future` that completes on quit, cancellation, or unrecoverable error, and `run` simply awaits it. Because the plugin holds no separate terminal handle — `TtyGuard` only inspects `stdout`, and the engine owns the terminal lifecycle — there is no second teardown path to keep in sync. The caller's only lifecycle responsibility is to supply a `di` whose root `CancelToken` it can cancel to request shutdown.
 
-Sources: [runtime.dart](lib/src/runtime/runtime.dart#L77-L89), [app_runtime_binding.dart](lib/src/runtime/app_runtime_binding.dart#L15-L24)
+Sources: [zuraffa_tui.dart](lib/src/runtime/zuraffa_tui.dart#L46-L75), [tty_guard.dart](lib/src/edge/tty_guard.dart#L57-L83)
 
 ## Operational Summary
-The lifecycle is best understood as a **guarded boot pipeline with deterministic teardown**. Applications should treat `run` as the single entry into the runtime, rely on dependency injection for root and service composition, and treat `stop` as the terminal cleanup boundary. For the next step in the architecture track, continue with [Insulating Apps from nocterm API Drift](8-insulating-apps-from-nocterm-api-drift) to see how the runtime’s terminal-facing edges are isolated from upstream API changes.
+The lifecycle is best understood as a **guarded boot pipeline with engine-owned teardown**. Applications should treat `ZuraffaTui.run` as the single entry into the runtime, supply their own `ZuraffaDIContainer` for production composition, and rely on the standard quit action (or `CancelToken` cancellation) for shutdown. For the next step in the architecture track, continue with [Insulating Apps from nocterm API Drift](8-insulating-apps-from-nocterm-api-drift) to see how the runtime's terminal-facing edges are isolated from upstream API changes.
