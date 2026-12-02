@@ -50,6 +50,16 @@ class _SelectableListState extends nocterm.State<SelectableList> {
     _index = _clamp(component.initialIndex);
   }
 
+  @override
+  void didUpdateComponent(SelectableList old) {
+    super.didUpdateComponent(old);
+    // A parent can rebuild this same element with a shorter [items] list
+    // (e.g. sessions closed/removed) while [_index] points past the new end.
+    // Re-clamp so build() marks a valid row and Enter never indexes out of
+    // range.
+    _index = _clamp(_index);
+  }
+
   int _clamp(int value) {
     if (component.items.isEmpty) return 0;
     return value.clamp(0, component.items.length - 1);
@@ -67,7 +77,8 @@ class _SelectableListState extends nocterm.State<SelectableList> {
       return true;
     }
     if (key == nocterm.LogicalKey.enter) {
-      component.onSelect?.call(component.items[_index]);
+      final i = _clamp(_index);
+      component.onSelect?.call(component.items[i]);
       return true;
     }
     return false;
@@ -78,11 +89,10 @@ class _SelectableListState extends nocterm.State<SelectableList> {
     final rows = <nocterm.Component>[];
     for (var i = 0; i < component.items.length; i++) {
       final selected = i == _index;
-      rows.add(
-        nocterm.Text(
-          '${selected ? component.pointer : '  '}${component.items[i]}',
-        ),
-      );
+      final prefix = selected
+          ? component.pointer
+          : ' ' * component.pointer.length;
+      rows.add(nocterm.Text('$prefix${component.items[i]}'));
     }
     return nocterm.Focusable(
       focused: component.focused,
