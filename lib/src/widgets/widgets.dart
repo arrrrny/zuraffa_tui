@@ -32,3 +32,8 @@ export 'package:zuraffa_tui/src/widgets/progress.dart' show Progress;
 export 'package:zuraffa_tui/src/widgets/container.dart' show Container;
 export 'package:zuraffa_tui/src/widgets/scrollable.dart' show Scrollable;
 export 'package:zuraffa_tui/src/widgets/grid_view.dart' show GridView;
+
+// Layout + selection primitives for vibe-style "sessions" TUIs (issue #2).
+export 'package:zuraffa_tui/src/widgets/selectable_list.dart'
+    show SelectableList;
+export 'package:zuraffa_tui/src/widgets/sidebar_detail.dart' show SidebarDetail;

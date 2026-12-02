@@ -1,0 +1,93 @@
+import 'package:nocterm/nocterm.dart' as nocterm;
+
+/// A keyboard-navigable single-selection list for Zuraffa TUIs (issue #2).
+///
+/// This is the sessions-list building block a vibe-style TUI is built from:
+/// it renders one row per item, marks the current selection with a [pointer]
+/// prefix, and moves the selection with the arrow keys. When the list is
+/// [focused], [LogicalKey.arrowUp] / [LogicalKey.arrowDown] move the
+/// selection (clamped to the ends) and [LogicalKey.enter] activates the
+/// selected item through [onSelect].
+///
+/// The selection is internal state seeded by [initialIndex]; a parent that
+/// needs to drive the selection from outside can key the widget on a value
+/// it owns, or read activations through [onSelect].
+class SelectableList extends nocterm.StatefulComponent {
+  const SelectableList({
+    super.key,
+    required this.items,
+    this.initialIndex = 0,
+    this.focused = true,
+    this.pointer = '> ',
+    this.onSelect,
+  }) : assert(initialIndex >= 0, 'initialIndex must be >= 0');
+
+  /// The item labels, one per row.
+  final List<String> items;
+
+  /// The initially selected index (clamped into range at build time).
+  final int initialIndex;
+
+  /// Whether the list currently owns the arrow / enter keys.
+  final bool focused;
+
+  /// The prefix rendered in front of the selected item's label.
+  final String pointer;
+
+  /// Called with the selected item's label when [LogicalKey.enter] is pressed.
+  final void Function(String item)? onSelect;
+
+  @override
+  nocterm.State<SelectableList> createState() => _SelectableListState();
+}
+
+class _SelectableListState extends nocterm.State<SelectableList> {
+  late int _index;
+
+  @override
+  void initState() {
+    super.initState();
+    _index = _clamp(component.initialIndex);
+  }
+
+  int _clamp(int value) {
+    if (component.items.isEmpty) return 0;
+    return value.clamp(0, component.items.length - 1);
+  }
+
+  bool _onKey(nocterm.KeyboardEvent event) {
+    if (!component.focused || component.items.isEmpty) return false;
+    final key = event.logicalKey;
+    if (key == nocterm.LogicalKey.arrowDown) {
+      setState(() => _index = _clamp(_index + 1));
+      return true;
+    }
+    if (key == nocterm.LogicalKey.arrowUp) {
+      setState(() => _index = _clamp(_index - 1));
+      return true;
+    }
+    if (key == nocterm.LogicalKey.enter) {
+      component.onSelect?.call(component.items[_index]);
+      return true;
+    }
+    return false;
+  }
+
+  @override
+  nocterm.Component build(nocterm.BuildContext context) {
+    final rows = <nocterm.Component>[];
+    for (var i = 0; i < component.items.length; i++) {
+      final selected = i == _index;
+      rows.add(
+        nocterm.Text(
+          '${selected ? component.pointer : '  '}${component.items[i]}',
+        ),
+      );
+    }
+    return nocterm.Focusable(
+      focused: component.focused,
+      onKeyEvent: _onKey,
+      child: nocterm.Column(children: rows),
+    );
+  }
+}
