@@ -1,9 +1,19 @@
 import 'package:test/test.dart';
 import 'package:zuraffa_core/durable.dart';
 import 'package:zuraffa_core/runtime.dart';
+import 'package:zuraffa_tui/src/edge/tty_guard.dart';
 import 'package:zuraffa_tui/src/input/key_bindings.dart';
 import 'package:zuraffa_tui/src/module/tui_module.dart';
 import 'package:zuraffa_tui/src/theme/theme.dart';
+
+/// A [TtyGuard] that always reports a non-interactive terminal, so the
+/// non-TTY mapping is tested independently of the runner's stdout.
+class _NonTtyGuard extends TtyGuard {
+  const _NonTtyGuard();
+
+  @override
+  void requireTty() => throw const TuiNonTtyException('no tty');
+}
 
 void main() {
   group('TuiModule (ZfaModule, v8)', () {
@@ -40,8 +50,10 @@ void main() {
     });
 
     test('start maps a non-TTY host to a policyDenied failure', () async {
-      // The test runner pipes stdout, so requireTty throws here.
-      final module = TuiModule();
+      // Inject the non-TTY failure instead of reading the ambient stdout: the
+      // test runner pipes stdout here, but under a real TTY the default guard
+      // would pass and this test would fail.
+      final module = TuiModule(ttyGuard: const _NonTtyGuard());
       final result = await module.start(ZfaContext.root());
 
       expect(result.isErr, isTrue);

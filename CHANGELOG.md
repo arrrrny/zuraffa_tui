@@ -1,7 +1,12 @@
 ## Unreleased
 
-v8 kernel migration (issue #4):
+v8 kernel migration (issue #4) — **BREAKING**:
 - Depend on `zuraffa_core: ^8.0.0-dev.33`; drop `zuraffa` and `get_it`.
+- Removed the `zuraffa_tui` executable and four public exports
+  (`theaterCommand`, `TuiDiResolver`, `StreamUseCaseBinding`,
+  `UseCaseResultBinding`); `ZuraffaTui.run`'s DI surface is now the v8
+  `ZfaContext`/ports. The release therefore needs a major version, not a
+  patch.
 - `TuiModule implements ZfaModule` (id/dependsOn/registerDescriptors/configure/
   start/stop) replaces the `GetIt`-backed `TuiDiResolver` and
   `ZuraffaDIContainer`; ports are constructor-injected.

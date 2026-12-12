@@ -74,8 +74,12 @@ class ZuraffaTui {
   }
 }
 
-/// Internal root component that mounts the TUI session scope (context, theme,
-/// key bindings) above the caller's root screen.
+/// Internal root wrapper around the caller's root screen.
+///
+/// It carries the resolved session context, theme and key bindings, but does
+/// not expose them through an inherited scope yet: descendants receive them
+/// through their constructors. Mounting a public inherited scope (and
+/// dropping these fields once it exists) is deferred to a dedicated change.
 class _ZuraffaTuiRoot extends nocterm.StatelessComponent {
   const _ZuraffaTuiRoot({
     required this.child,

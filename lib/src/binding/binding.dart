@@ -243,36 +243,36 @@ class StreamPortBinding<T, P> extends Binding<T> {
 
   @override
   Future<void> mount() async {
-    await for (final value in port.call(params, context)) {
-      if (cancelToken.isCancelled) break;
-      emitValue(value);
-    }
+    _subscription = _listen();
   }
 
   /// Starts the subscription. Mount-equivalent for stream bindings whose
-  /// `mount` cannot return a Future that completes when the stream ends
-  /// (streams are usually long-lived; the binding stays subscribed until
-  /// [dispose]).
+  /// callers invoke a synchronous `start()` in `initState`; the subscription
+  /// stays alive until [dispose].
   void start() {
-    _subscription = port
-        .call(params, context)
-        .listen(
-          (value) {
-            if (cancelToken.isCancelled) return;
-            emitValue(value);
-          },
-          onError: (Object error, StackTrace stackTrace) {
-            if (cancelToken.isCancelled) return;
-            // The port contract emits an unwrapped AppFailure; a raw error
-            // from a misbehaving source is normalized at this boundary so a
-            // raw exception never reaches the screen.
-            emitFailure(
-              error is AppFailure ? error : AppFailure.from(error, stackTrace),
-            );
-          },
-          cancelOnError: false,
-        );
+    _subscription = _listen();
   }
+
+  StreamSubscription<T> _listen() => port
+      .call(params, context)
+      .listen(
+        (value) {
+          if (cancelToken.isCancelled) return;
+          emitValue(value);
+        },
+        onError: (Object error, StackTrace stackTrace) {
+          if (cancelToken.isCancelled) return;
+          // The port contract emits an unwrapped AppFailure; a raw error
+          // from a misbehaving source is normalized at this boundary so a
+          // raw exception never reaches the screen. The subscription stays
+          // alive (FR-007: a non-terminal source remains subscribed) and the
+          // last successful value is retained in the failure state.
+          emitFailure(
+            error is AppFailure ? error : AppFailure.from(error, stackTrace),
+          );
+        },
+        cancelOnError: false,
+      );
 
   @override
   void dispose() {

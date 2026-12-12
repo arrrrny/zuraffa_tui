@@ -85,6 +85,35 @@ void main() {
       },
     );
 
+    test('mount records an unwrapped AppFailure, retains the last value and '
+        'keeps the non-terminal source subscribed', () async {
+      final controller = StreamController<String>.broadcast();
+      final port = _FakeStreamPort<String, String>(
+        (params, context) => controller.stream,
+      );
+
+      final binding = StreamPortBinding<String, String>(
+        port: port,
+        params: 'p',
+      );
+
+      await binding.mount();
+      controller.add('first');
+      await Future.delayed(Duration.zero);
+      expect(binding.value, 'first');
+
+      controller.addError(AppFailure.unexpected(message: 'boom'));
+      await Future.delayed(Duration.zero);
+
+      expect(binding.state.hasFailure, isTrue);
+      expect(binding.value, 'first');
+      expect(binding.cancelToken.isCancelled, isFalse);
+      expect(controller.hasListener, isTrue);
+
+      binding.dispose();
+      await controller.close();
+    });
+
     test('A13 / U25: on screen disposal, the binding unsubscribes and cancels '
         'any in-flight refresh', () async {
       final controller = StreamController<String>.broadcast();

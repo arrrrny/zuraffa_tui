@@ -21,7 +21,7 @@ import 'package:zuraffa_tui/zuraffa_tui.dart';
 
 final list = SelectableList(
   items: const ['alpha', 'beta'],
-  selectedIndex: 0,
-  onSelect: (index) {},
+  initialIndex: 0,
+  onSelect: (item) {},
 );
 ```
