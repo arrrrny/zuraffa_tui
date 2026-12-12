@@ -1,3 +1,15 @@
+## Unreleased
+
+v8 kernel migration (issue #4):
+- Depend on `zuraffa_core: ^8.0.0-dev.33`; drop `zuraffa` and `get_it`.
+- `TuiModule implements ZfaModule` (id/dependsOn/registerDescriptors/configure/
+  start/stop) replaces the `GetIt`-backed `TuiDiResolver` and
+  `ZuraffaDIContainer`; ports are constructor-injected.
+- `Binding` moves to `ZfaContext`/`CancellationToken`/`Result`/`AppFailure`;
+  `StreamPortBinding`/`RequestPortBinding` replace the v7 use-case bindings.
+- Removed the TDD theater replay CLI: it depended on v7 `zuraffa` tdd internals
+  that v8 no longer ships (`zfa tdd` now exposes `verify` only).
+
 ## 7.6.1 - 2026-11-20
 
 7.6.1: pub.dev score improvements across the fleet — added a pana-recognized example/README.md to 12 packages (zuraffa_observability, session, storage, graphql, minio, tui, ffi, vendure, flutter, inappwebview, ocr, purchase); cleared all analyzer infos in zuraffa and zuraffa_flutter (deprecated flutter/material.dart -> material_ui, withOpacity -> withValues) for 50/50 static analysis.

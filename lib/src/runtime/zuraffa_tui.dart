@@ -1,7 +1,7 @@
 import 'package:nocterm/nocterm.dart' as nocterm;
+import 'package:zuraffa_core/runtime.dart';
 
 import 'package:zuraffa_tui/src/core/component.dart';
-import 'package:zuraffa_tui/src/di/tui_di_resolver.dart';
 import 'package:zuraffa_tui/src/edge/tty_guard.dart';
 import 'package:zuraffa_tui/src/input/key_bindings.dart';
 import 'package:zuraffa_tui/src/theme/theme.dart';
@@ -14,11 +14,10 @@ import 'package:zuraffa_tui/src/theme/theme.dart';
 /// The plugin owns the application lifecycle; the caller only supplies the
 /// root [Screen] and optional configuration:
 ///
-/// * [di] — the caller's existing [ZuraffaDIContainer]. The TUI resolves
-///   dependencies through this container; it never creates its own
-///   (FR-008). When `null`, defaults to a fresh `ZuraffaDIContainer()`
-///   wrapping `GetIt.instance` — convenient for samples but production
-///   callers should always supply their own.
+/// * [context] — the ambient [ZfaContext] the session runs under. When
+///   `null`, a fresh root context is minted. The session listens to its
+///   cancellation tree, so cancelling the context closes the TUI the same way
+///   the v7 token did.
 /// * [theme] — the shared [ZuraffaTuiTheme] applied to every screen
 ///   (FR-005). When `null`, defaults to [ZuraffaTuiTheme.defaultTheme].
 /// * [keys] — canonical [KeyBindings] with plugin / app override precedence
@@ -28,7 +27,7 @@ import 'package:zuraffa_tui/src/theme/theme.dart';
 /// Future<void> main() async {
 ///   await ZuraffaTui.run(
 ///     const HelloScreen(),
-///     di: myAppContainer,
+///     context: appContext,
 ///   );
 /// }
 /// ```
@@ -43,16 +42,16 @@ class ZuraffaTui {
 
   /// Boots the TUI application defined by [rootScreen].
   ///
-  /// Returns a [Future] that completes when the TUI has shut down — either
-  /// because the user triggered the standard quit action, because [di]'s
-  /// root [CancelToken] was cancelled, or because of an unrecoverable error.
+  /// Returns a [Future] that completes when the TUI has shut down. There is
+  /// no global DI container in v8: dependencies reach a screen through its
+  /// constructor or the [ZfaContext] it carries.
   static Future<void> run(
     Screen rootScreen, {
-    ZuraffaDIContainer? di,
+    ZfaContext? context,
     ZuraffaTuiTheme? theme,
     KeyBindings? keys,
   }) async {
-    final resolvedDi = di ?? ZuraffaDIContainer();
+    final resolvedContext = context ?? ZfaContext.root();
     final resolvedTheme = theme ?? ZuraffaTuiTheme.defaultTheme();
     final resolvedKeys = keys ?? KeyBindings.defaults();
 
@@ -62,12 +61,12 @@ class ZuraffaTui {
     // wires it into the actual lifecycle.
     const TtyGuard().requireTty();
 
-    // Construct a root component that injects theme + keybindings + DI into
-    // the BuildContext via InheritedModel-style wrappers, then hand control
-    // to nocterm's runApp. nocterm owns the actual terminal I/O.
+    // Construct a root component that carries theme + keybindings + context
+    // into the tree, then hand control to nocterm's runApp. nocterm owns the
+    // actual terminal I/O.
     final wrapped = _ZuraffaTuiRoot(
       child: rootScreen,
-      di: resolvedDi,
+      zfaContext: resolvedContext,
       theme: resolvedTheme,
       keys: resolvedKeys,
     );
@@ -75,22 +74,18 @@ class ZuraffaTui {
   }
 }
 
-/// Internal root component that mounts the TUI session scope (DI, theme,
+/// Internal root component that mounts the TUI session scope (context, theme,
 /// key bindings) above the caller's root screen.
-///
-/// Wraps the user-supplied [child] in an [InheritedTuiSession] so descendant
-/// [Screen]s can resolve `Theme.of(context)`, `KeyBindings.of(context)`, and
-/// `ZuraffaDIContainer.of(context)` from their [nocterm.BuildContext].
 class _ZuraffaTuiRoot extends nocterm.StatelessComponent {
   const _ZuraffaTuiRoot({
     required this.child,
-    required this.di,
+    required this.zfaContext,
     required this.theme,
     required this.keys,
   });
 
   final nocterm.Component child;
-  final ZuraffaDIContainer di;
+  final ZfaContext zfaContext;
   final ZuraffaTuiTheme theme;
   final KeyBindings keys;
 
