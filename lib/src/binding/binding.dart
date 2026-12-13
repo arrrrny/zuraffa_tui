@@ -1,32 +1,34 @@
 /// Domain `Binding` for Zuraffa TUI screens (FR-007, SC-004).
 ///
-/// A [Binding] observes one existing domain source — a repository /
-/// [StreamUseCase] stream / notifier, or the result of a [UseCase] refreshed
-/// after a dispatched action or explicit refresh — and propagates each
-/// successful domain value into the screen without a developer-written
-/// listener, controller, or duplicate data store.
+/// A [Binding] observes one existing domain source through a capability port
+/// ([TuiStreamPort] or [TuiRequestPort]) and propagates each successful
+/// domain value into the screen without a developer-written listener,
+/// controller, or duplicate data store.
 ///
 /// On failure, a [Binding] MUST expose a renderable failure state while
 /// retaining the last successful value; a non-terminal source remains
 /// subscribed. On screen disposal it MUST unsubscribe / remove its listener
 /// and cancel any in-flight refresh (FR-007).
 ///
+/// The v8 kernel vocabulary is used throughout: [ZfaContext] carries the
+/// session's cancellation tree, [CancellationToken] replaces the v7 token
+/// type, and [Result]/[AppFailure] replace the v7 result and failure union.
+///
 /// Subclasses:
-/// * [StreamUseCaseBinding] — observes a [StreamUseCase].
+/// * [StreamPortBinding] — observes a [TuiStreamPort].
 /// * [RepositoryBinding] — observes a repository stream / notifier.
-/// * [UseCaseResultBinding] — refreshes a [UseCase] result after a dispatched
-///   action or explicit refresh.
+/// * [RequestPortBinding] — refreshes a [TuiRequestPort] result after a
+///   dispatched action or explicit refresh.
 library;
 
 import 'dart:async';
 
 import 'package:meta/meta.dart';
+import 'package:zuraffa_core/runtime.dart';
 
-import 'package:zuraffa/src/core/cancel_token.dart';
-import 'package:zuraffa/src/core/failure.dart';
-import 'package:zuraffa/src/core/result.dart';
-import 'package:zuraffa/src/domain/stream_usecase.dart';
-import 'package:zuraffa/src/domain/usecase.dart';
+import 'ports.dart';
+
+export 'ports.dart';
 
 /// The renderable state a [Binding] exposes to its owning screen.
 ///
@@ -122,16 +124,24 @@ class BindingState<T> {
 /// The binding holds NO data store of its own — the screen reads
 /// [state].value, and that value is the domain source's value (SC-004).
 abstract class Binding<T> {
-  Binding({CancelToken? parentCancelToken}) : _cancelToken = CancelToken() {
-    if (parentCancelToken != null) {
-      _cancelToken.linkTo(parentCancelToken);
-    }
-  }
+  /// Creates a binding scoped to [context].
+  ///
+  /// When [context] is omitted a fresh root context is minted. The binding
+  /// derives a child context, so cancelling the parent cancels this binding
+  /// (FR-009 edge case "in-flight input with cancellation").
+  Binding({ZfaContext? context})
+    : _context = context?.child() ?? ZfaContext.root();
 
-  /// Cancel token linked to a parent (typically the TUI session's root
-  /// [CancelToken]). When the parent cancels, this binding's [dispose] is
-  /// triggered (FR-009 edge case "in-flight input with CancelToken").
-  final CancelToken _cancelToken;
+  final ZfaContext _context;
+
+  /// The context this binding runs under.
+  ZfaContext get context => _context;
+
+  /// The cancellation token owned by this binding.
+  ///
+  /// Derived from [context]'s cancellation tree, so a parent cancellation
+  /// propagates here and triggers [dispose] (FR-009 / FR-007 edge case).
+  CancellationToken get cancelToken => _context.cancellation;
 
   /// The current renderable state exposed to the screen.
   ///
@@ -170,15 +180,8 @@ abstract class Binding<T> {
   /// times.
   @mustCallSuper
   void dispose() {
-    _cancelToken.cancel('Binding.dispose');
+    cancelToken.cancel('Binding.dispose');
   }
-
-  /// The cancel token owned by this binding.
-  ///
-  /// Pass this to `UseCase.call(..., cancelToken: ...)` so dispatched
-  /// actions are cancellable when the binding is disposed or the parent
-  /// [CancelToken] is cancelled (FR-009 / FR-007 edge case).
-  CancelToken get cancelToken => _cancelToken;
 
   /// Propagates a successful value into the binding's state and calls
   /// [onValue]. Used by subclasses when their source emits a value.
@@ -205,107 +208,28 @@ abstract class Binding<T> {
   }
 }
 
-/// A [Binding] that observes a [StreamUseCase] stream.
+/// A [Binding] that observes a [TuiStreamPort].
 ///
-/// Subscribes to the stream and propagates each [Result.success] value into
-/// the owning screen. On [Result.failure] the binding exposes a renderable
-/// failure state while retaining the last successful value; the stream
-/// remains subscribed (FR-007).
-///
-/// ```dart
-/// final binding = StreamUseCaseBinding<List<Product>, String>(
-///   useCase: di.get<WatchProductsUseCase>(),
-///   params: 'electronics',
-///   onValue: (products) => screen.setState(() {}),
-/// );
-/// await binding.mount();
-/// ```
-class StreamUseCaseBinding<T, P> extends Binding<T> {
-  StreamUseCaseBinding({
-    required this.useCase,
+/// Subscribes to the stream and propagates each value into the owning screen.
+/// On an unwrapped [AppFailure] the binding exposes a renderable failure
+/// state while retaining the last successful value; the stream remains
+/// subscribed (FR-007).
+class StreamPortBinding<T, P> extends Binding<T> {
+  StreamPortBinding({
+    required this.port,
     required this.params,
     void Function(T value)? onValue,
     void Function(AppFailure failure)? onFailure,
-    super.parentCancelToken,
+    super.context,
   }) : _onValue = onValue,
        _onFailure = onFailure;
 
-  /// The stream use case being observed.
-  final StreamUseCase<T, P> useCase;
+  /// The stream capability being observed.
+  final TuiStreamPort<T, P> port;
 
-  /// The parameters passed to [useCase.call].
+  /// The parameters passed to [TuiStreamPort.call].
   final P params;
 
-  final void Function(T value)? _onValue;
-  final void Function(AppFailure failure)? _onFailure;
-
-  StreamSubscription<Result<T, AppFailure>>? _subscription;
-
-  @override
-  void onValue(T value) => _onValue?.call(value);
-
-  @override
-  void onFailure(AppFailure failure) => _onFailure?.call(failure);
-
-  @override
-  Future<void> mount() async {
-    await for (final result in useCase.call(params, cancelToken: cancelToken)) {
-      if (cancelToken.isCancelled) break;
-      result.fold(
-        (value) => emitValue(value),
-        (failure) => emitFailure(failure),
-      );
-    }
-  }
-
-  /// Starts the subscription. Mount-equivalent for stream bindings whose
-  /// `mount` cannot return a Future that completes when the stream ends
-  /// (streams are usually long-lived; the binding stays subscribed until
-  /// [dispose]).
-  void start() {
-    _subscription = useCase
-        .call(params, cancelToken: cancelToken)
-        .listen(
-          (result) {
-            if (cancelToken.isCancelled) return;
-            result.fold(
-              (value) => emitValue(value),
-              (failure) => emitFailure(failure),
-            );
-          },
-          onError: (Object error, StackTrace _) {
-            // Stream errors are usually non-terminal; the source remains
-            // subscribed (FR-007). We rely on the source's own error model
-            // to emit a Result.failure for known errors.
-          },
-          cancelOnError: false,
-        );
-  }
-
-  @override
-  void dispose() {
-    _subscription?.cancel();
-    _subscription = null;
-    super.dispose();
-  }
-}
-
-/// A [Binding] that observes a repository stream / notifier (FR-007).
-///
-/// Wraps any `Stream<T>` exposing domain values. Used when the domain source
-/// is a repository's `watch()` method or a notifier, rather than a
-/// [StreamUseCase].
-class RepositoryBinding<T> extends Binding<T> {
-  RepositoryBinding({
-    required Stream<T> Function(CancelToken cancelToken) source,
-    void Function(T value)? onValue,
-    void Function(AppFailure failure)? onFailure,
-    super.parentCancelToken,
-  }) : _source = source,
-       _onValue = onValue,
-       _onFailure = onFailure;
-
-  final Stream<T> Function(CancelToken cancelToken) _source;
   final void Function(T value)? _onValue;
   final void Function(AppFailure failure)? _onFailure;
 
@@ -319,10 +243,87 @@ class RepositoryBinding<T> extends Binding<T> {
 
   @override
   Future<void> mount() async {
-    _subscription = _source(cancelToken).listen((value) {
-      if (cancelToken.isCancelled) return;
-      emitValue(value);
-    }, cancelOnError: false);
+    _subscription = _listen();
+  }
+
+  /// Starts the subscription. Mount-equivalent for stream bindings whose
+  /// callers invoke a synchronous `start()` in `initState`; the subscription
+  /// stays alive until [dispose].
+  void start() {
+    _subscription = _listen();
+  }
+
+  StreamSubscription<T> _listen() => port
+      .call(params, context)
+      .listen(
+        (value) {
+          if (cancelToken.isCancelled) return;
+          emitValue(value);
+        },
+        onError: (Object error, StackTrace stackTrace) {
+          if (cancelToken.isCancelled) return;
+          // The port contract emits an unwrapped AppFailure; a raw error
+          // from a misbehaving source is normalized at this boundary so a
+          // raw exception never reaches the screen. The subscription stays
+          // alive (FR-007: a non-terminal source remains subscribed) and the
+          // last successful value is retained in the failure state.
+          emitFailure(
+            error is AppFailure ? error : AppFailure.from(error, stackTrace),
+          );
+        },
+        cancelOnError: false,
+      );
+
+  @override
+  void dispose() {
+    _subscription?.cancel();
+    _subscription = null;
+    super.dispose();
+  }
+}
+
+/// A [Binding] that observes a repository stream / notifier (FR-007).
+///
+/// Wraps any `Stream<T>` exposing domain values. Used when the domain source
+/// is a repository's `watch()` method or a notifier, rather than a
+/// [TuiStreamPort].
+class RepositoryBinding<T> extends Binding<T> {
+  RepositoryBinding({
+    required Stream<T> Function(ZfaContext context) source,
+    void Function(T value)? onValue,
+    void Function(AppFailure failure)? onFailure,
+    super.context,
+  }) : _source = source,
+       _onValue = onValue,
+       _onFailure = onFailure;
+
+  final Stream<T> Function(ZfaContext context) _source;
+  final void Function(T value)? _onValue;
+  final void Function(AppFailure failure)? _onFailure;
+
+  StreamSubscription<T>? _subscription;
+
+  @override
+  void onValue(T value) => _onValue?.call(value);
+
+  @override
+  void onFailure(AppFailure failure) => _onFailure?.call(failure);
+
+  @override
+  Future<void> mount() async {
+    _subscription = _source(context).listen(
+      (value) {
+        if (cancelToken.isCancelled) return;
+        emitValue(value);
+      },
+      onError: (Object error, StackTrace stackTrace) {
+        if (cancelToken.isCancelled) return;
+        emitFailure(
+          error is AppFailure ? error : AppFailure.from(error, stackTrace),
+        );
+      },
+      cancelOnError: false,
+    );
   }
 
   @override
@@ -333,23 +334,26 @@ class RepositoryBinding<T> extends Binding<T> {
   }
 }
 
-/// A [Binding] that refreshes a [UseCase] result after a dispatched action or
-/// explicit refresh (FR-007).
+/// A [Binding] that refreshes a [TuiRequestPort] result after a dispatched
+/// action or explicit refresh (FR-007).
 ///
-/// The binding does not observe a stream; it invokes the [UseCase] on demand
-/// and exposes the latest [Result]. Used for one-shot reads where the screen
+/// The binding does not observe a stream; it invokes the port on demand and
+/// exposes the latest [Result]. Used for one-shot reads where the screen
 /// re-fetches after each dispatched action.
-class UseCaseResultBinding<T, P> extends Binding<T> {
-  UseCaseResultBinding({
-    required this.useCase,
+class RequestPortBinding<T, P> extends Binding<T> {
+  RequestPortBinding({
+    required this.port,
     required this.params,
     void Function(T value)? onValue,
     void Function(AppFailure failure)? onFailure,
-    super.parentCancelToken,
+    super.context,
   }) : _onValue = onValue,
        _onFailure = onFailure;
 
-  final UseCase<T, P> useCase;
+  /// The request capability being refreshed.
+  final TuiRequestPort<T, P> port;
+
+  /// The parameters passed to [TuiRequestPort.call].
   final P params;
 
   final void Function(T value)? _onValue;
@@ -370,7 +374,7 @@ class UseCaseResultBinding<T, P> extends Binding<T> {
 
   /// Starts the one-shot refresh. Mount-equivalent for result bindings whose
   /// callers (e.g. generated screens) invoke a synchronous `start()` in
-  /// `initState` — mirrors [StreamUseCaseBinding.start].
+  /// `initState` — mirrors [StreamPortBinding.start].
   ///
   /// Idempotent: a second call is a no-op so concurrent refreshes cannot be
   /// triggered by repeated `initState`/rebuild invocations. The initial
@@ -383,14 +387,14 @@ class UseCaseResultBinding<T, P> extends Binding<T> {
     unawaited(refresh());
   }
 
-  /// Re-invokes the [UseCase] and propagates the result.
+  /// Re-invokes the port and propagates the result.
   ///
   /// Marked in-flight first (last value retained). On success emits the
   /// value; on failure emits the failure (last value still retained).
   Future<void> refresh() async {
     if (cancelToken.isCancelled) return;
     markInFlight();
-    final result = await useCase.call(params, cancelToken: cancelToken);
+    final result = await port.call(params, context);
     if (cancelToken.isCancelled) return;
     result.fold(emitValue, emitFailure);
   }

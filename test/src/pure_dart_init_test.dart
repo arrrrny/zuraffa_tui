@@ -1,4 +1,5 @@
 import 'dart:io';
+
 import 'package:test/test.dart';
 import 'package:zuraffa_tui/src/runtime/zuraffa_tui.dart';
 import 'package:zuraffa_tui/src/edge/tty_guard.dart';
@@ -18,10 +19,10 @@ import '../helpers/project_root.dart';
 ///    `TuiNonTtyException` rather than hanging or corrupting output
 ///    (FR-009, SC-006).
 void main() async {
-  final repoRoot = await findProjectRoot();
+  final coreRoot = await findPackageRoot('zuraffa_core');
   group('SC-006: pure-Dart init + graceful degradation', () {
     test('A25: the plugin compiles under dart (not flutter) — types are '
-        'resolvable from package:zuraffa without flutter_test', () {
+        'resolvable from zuraffa_core without flutter_test', () {
       // The fact that this test file loads under `dart test` proves the
       // pure-Dart init contract. We additionally assert the public type
       // surface is resolvable.
@@ -36,13 +37,13 @@ void main() async {
       // the CORE checkout (the dev override), whose pubspec is asserted below.
       final pubspec = File('pubspec.yaml').readAsStringSync();
       // zuraffa_tui's own environment.sdk must NOT be `flutter`.
-      expect(pubspec, contains('sdk: ^3.11.0'));
+      expect(pubspec, contains('sdk: ^3.13.0'));
       // nocterm must be a regular dependency of the RUNTIME package.
       expect(pubspec, contains('nocterm: ^0.9.0'));
       // The core package no longer drags nocterm into every consumer.
-      final corePubspec = File('$repoRoot/pubspec.yaml').readAsStringSync();
+      final corePubspec = File('$coreRoot/pubspec.yaml').readAsStringSync();
       expect(corePubspec, isNot(contains('  nocterm:')));
-      expect(corePubspec, contains('name: zuraffa'));
+      expect(corePubspec, contains('name: zuraffa_core'));
     });
 
     test('A15 / SC-006: non-TTY stdout → TtyGuard.requireTty throws with a '

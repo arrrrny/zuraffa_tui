@@ -3,7 +3,7 @@ import 'package:zuraffa_tui/src/theme/theme.dart';
 import 'package:zuraffa_tui/src/input/key_bindings.dart';
 import 'package:zuraffa_tui/src/runtime/zuraffa_tui.dart';
 import 'package:zuraffa_tui/src/core/component.dart';
-import 'package:zuraffa_tui/src/di/tui_di_resolver.dart';
+import 'package:zuraffa_core/runtime.dart';
 
 /// SC-003 conformance test — two independently built Zuraffa TUIs each pass
 /// the same documented conformance test:
@@ -118,7 +118,7 @@ void main() {
         isA<
           Future<void> Function(
             Screen, {
-            ZuraffaDIContainer? di,
+            ZfaContext? context,
             ZuraffaTuiTheme? theme,
             KeyBindings? keys,
           })

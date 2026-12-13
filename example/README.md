@@ -1,7 +1,7 @@
 # zuraffa_tui
 
-Nocterm-based terminal-UI runtime for Zuraffa — screens, widgets and a theater
-for rendering interactive TUIs. Apps that never render a TUI must not depend on
+Nocterm-based terminal-UI runtime for Zuraffa — screens and widgets for
+rendering interactive TUIs. Apps that never render a TUI must not depend on
 this package; the `--with=tui` generator emits screens that import it.
 
 ## Render a screen
@@ -10,9 +10,7 @@ this package; the `--with=tui` generator emits screens that import it.
 import 'package:zuraffa_tui/zuraffa_tui.dart';
 
 Future<void> main() async {
-  final theater = Theater();
-  theater.show(AppScreen());
-  await theater.run();
+  await ZuraffaTui.run(const AppScreen());
 }
 ```
 
@@ -21,5 +19,9 @@ Future<void> main() async {
 ```dart
 import 'package:zuraffa_tui/zuraffa_tui.dart';
 
-final button = TuiButton(label: 'Save', onTap: () => save());
+final list = SelectableList(
+  items: const ['alpha', 'beta'],
+  initialIndex: 0,
+  onSelect: (item) {},
+);
 ```

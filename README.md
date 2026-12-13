@@ -14,7 +14,8 @@
 # zuraffa_tui
 
 Pure-Dart terminal UI runtime for [Zuraffa](https://zuraffa.com) — nocterm-based
-screens, widgets, DI resolver, use-case bindings, and the TDD theater replay.
+screens, widgets, capability-port bindings, and the `TuiModule` composition unit
+for the v8 kernel (`zuraffa_core`).
 
 Extracted from the `zuraffa` core package ([zuraffa#393](https://github.com/arrrrny/zuraffa/issues/393)):
 apps that never render a TUI no longer inherit `nocterm` and its dependency
@@ -23,10 +24,13 @@ tree (~25 transitive packages, including `equatable ^2`, which conflicted with
 
 ## Install
 
+The `v8` API documented in this README ships in the next `zuraffa_tui`
+release; `7.6.1` is the current published version (the v7 surface).
+
 ```yaml
 dependencies:
-  zuraffa: ^7.6.1
-  zuraffa_tui: ^7.3.8
+  zuraffa_core: ^8.0.0-dev.33
+  zuraffa_tui: ^7.6.1
 ```
 
 ## Usage
@@ -42,12 +46,18 @@ Future<void> main() async {
 The `zfa make --with=tui` generator (in core) emits list/detail screens bound
 to an entity's use cases; the generated code imports this package.
 
-## Theater
+## Module
 
-The read-only TDD journal replay (formerly `zfa tdd theater`) ships here:
+`TuiModule` is the `ZfaModule` composition unit of the runtime: it registers no
+entities, configures no store adapters, enforces the non-TTY contract in
+`start`, and tears down idempotently in `stop`. Inject the theme and key
+bindings through its constructor:
 
-```sh
-dart run zuraffa_tui:zuraffa_tui theater specs/004-login-ui
+```dart
+final module = TuiModule(
+  theme: ZuraffaTuiTheme.defaultTheme(),
+  keys: KeyBindings.defaults(),
+);
 ```
 
 ## Development

@@ -1,9 +1,10 @@
 import 'dart:io';
+
 import 'package:test/test.dart';
 import 'package:zuraffa_tui/src/edge/tty_guard.dart';
 import 'package:zuraffa_tui/src/runtime/zuraffa_tui.dart';
 import 'package:zuraffa_tui/src/core/component.dart';
-import 'package:zuraffa_tui/src/di/tui_di_resolver.dart';
+import 'package:zuraffa_core/runtime.dart';
 import 'package:zuraffa_tui/src/theme/theme.dart';
 import 'package:zuraffa_tui/src/input/key_bindings.dart';
 
@@ -143,7 +144,7 @@ void main() {
         isA<
           Future<void> Function(
             Screen, {
-            ZuraffaDIContainer? di,
+            ZfaContext? context,
             ZuraffaTuiTheme? theme,
             KeyBindings? keys,
           })
