@@ -191,6 +191,24 @@ log-file = "C:\\\\temp\\\\app.log"
 
       expect(() => config.resolveTheme(), throwsA(isA<TuiConfigException>()));
     });
+
+    test('rejects a bare --route as a missing value', () {
+      final config = TuiConfig.load(
+        args: ['--route'],
+        environment: const {},
+      );
+
+      expect(() => config.route, throwsA(isA<TuiConfigException>()));
+    });
+
+    test('reads a --route value', () {
+      final config = TuiConfig.load(
+        args: ['--route', 'tasks/123'],
+        environment: const {},
+      );
+
+      expect(config.route, 'tasks/123');
+    });
   });
 
   group('TuiConfig --help', () {
