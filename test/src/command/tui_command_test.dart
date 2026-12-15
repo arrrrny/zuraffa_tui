@@ -201,7 +201,7 @@ void main() {
     test(
       'a throwing mapper does not escape run() or stall the queue',
       () async {
-        final flash = FlashHost();
+        final flash = FlashNotifier();
         addTearDown(flash.dispose);
         final completers = [Completer<int>(), Completer<int>()];
         var calls = 0;
@@ -354,7 +354,7 @@ void main() {
     test(
       'failure is fed to the flash host through the message mapper',
       () async {
-        final flash = FlashHost();
+        final flash = FlashNotifier();
         final command = TuiCommand<int>(
           flash: flash,
           failureMessage: (error) => 'save failed: $error',
@@ -370,7 +370,7 @@ void main() {
     );
 
     test('success is flashed when a success mapper is supplied', () async {
-      final flash = FlashHost();
+      final flash = FlashNotifier();
       final command = TuiCommand<int>(
         flash: flash,
         successMessage: (value) => 'saved $value',
@@ -384,7 +384,7 @@ void main() {
     });
 
     test('no mapper means no flash', () async {
-      final flash = FlashHost();
+      final flash = FlashNotifier();
       final command = TuiCommand<int>(
         flash: flash,
         action: (_) async => throw StateError('quiet'),

@@ -1,5 +1,6 @@
 import 'package:nocterm/nocterm.dart' as nocterm;
 import 'package:test/test.dart';
+import 'package:zuraffa_tui/src/terminal/capabilities.dart';
 import 'package:zuraffa_tui/src/widgets/widgets.dart';
 
 import '../../helpers/tui_harness.dart';
@@ -50,7 +51,12 @@ void main() {
     // ProgressBar has no width of its own and the root is laid out with tight
     // terminal constraints (a SizedBox cannot shrink it). Shrink the harness
     // instead of blessing a full-terminal frame that contradicts the API.
-    await harness.mount(const Progress(value: 0.5));
+    // `Progress` reads the ambient terminal capabilities when none are given,
+    // so the golden would otherwise depend on the test host's TERM/locale.
+    // Pin the Unicode capabilities the golden records.
+    await harness.mount(
+      const Progress(value: 0.5, capabilities: TuiCapabilities()),
+    );
     await harness.resize(20, 1);
     await expectGolden(harness, 'progress');
   });

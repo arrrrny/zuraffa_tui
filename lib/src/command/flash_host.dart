@@ -5,7 +5,7 @@ import 'dart:async';
 
 import 'package:meta/meta.dart';
 
-/// The tone of a [FlashMessage].
+/// The tone of a [FlashNotice].
 enum FlashKind {
   /// Neutral information.
   info,
@@ -19,8 +19,8 @@ enum FlashKind {
 
 /// One transient status line.
 @immutable
-class FlashMessage {
-  const FlashMessage(
+class FlashNotice {
+  const FlashNotice(
     this.text, {
     this.kind = FlashKind.info,
     this.duration = const Duration(seconds: 2),
@@ -33,12 +33,12 @@ class FlashMessage {
   final FlashKind kind;
 
   /// How long the message stays visible; [Duration.zero] keeps it until it is
-  /// replaced or [FlashHost.clear] is called.
+  /// replaced or [FlashNotifier.clear] is called.
   final Duration duration;
 
   @override
   bool operator ==(Object other) =>
-      other is FlashMessage &&
+      other is FlashNotice &&
       other.text == text &&
       other.kind == kind &&
       other.duration == duration;
@@ -47,23 +47,23 @@ class FlashMessage {
   int get hashCode => Object.hash(text, kind, duration);
 
   @override
-  String toString() => 'FlashMessage($text, kind: $kind)';
+  String toString() => 'FlashNotice($text, kind: $kind)';
 }
 
-/// The flash host: holds the current [FlashMessage] and notifies listeners.
+/// The flash host: holds the current [FlashNotice] and notifies listeners.
 ///
 /// A [TuiCommand] feeds it on success/failure through its message mappers, and
 /// a widget (e.g. `CommandBuilder`) renders [current] while it is live. Each
-/// message clears itself after its [FlashMessage.duration] unless a newer one
+/// message clears itself after its [FlashNotice.duration] unless a newer one
 /// replaces it first; a zero duration stays until [clear].
-class FlashHost {
-  FlashMessage? _current;
+class FlashNotifier {
+  FlashNotice? _current;
   Timer? _timer;
   final List<void Function()> _listeners = <void Function()>[];
   bool _disposed = false;
 
   /// The message currently displayed, or `null`.
-  FlashMessage? get current => _current;
+  FlashNotice? get current => _current;
 
   /// Whether a message is currently displayed.
   bool get hasMessage => _current != null;
@@ -75,7 +75,7 @@ class FlashHost {
   void removeListener(void Function() listener) => _listeners.remove(listener);
 
   /// Shows [message], replacing the current one and restarting its timer.
-  void show(FlashMessage message) {
+  void show(FlashNotice message) {
     if (_disposed) return;
     _timer?.cancel();
     _timer = null;
