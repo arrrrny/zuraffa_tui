@@ -53,7 +53,10 @@ enum TuiConfigKey {
   logFile('log-file', 'Log file path (size-rotated, see --log-file default)'),
 
   /// Path of the optional JSON/TOML config file.
-  config('config', 'JSON or TOML config file path');
+  config('config', 'JSON or TOML config file path'),
+
+  /// Deep-link route opened at startup, e.g. `tasks/123`.
+  route('route', 'Deep-link route opened at startup, e.g. tasks/123');
 
   const TuiConfigKey(this.flag, this.description);
 
@@ -184,6 +187,13 @@ class TuiConfig {
   /// Path of the size-rotated log file.
   String get logFile => _require(TuiConfigKey.logFile);
 
+  /// Deep-link route opened at startup (`--route tasks/123`), or `null`.
+  String? get route {
+    final value = _values[TuiConfigKey.route.flag];
+    if (value == null || value.isEmpty) return null;
+    return value;
+  }
+
   /// Resolves [themeName] to a [ZuraffaTuiTheme].
   ///
   /// Throws [TuiConfigException] for an unknown name.
@@ -230,6 +240,7 @@ class TuiConfig {
     TuiConfigKey.logLevel: 'info',
     TuiConfigKey.logFile: defaultLogFilePath,
     TuiConfigKey.config: '',
+    TuiConfigKey.route: '',
   };
 
   static final RegExp _durationPattern = RegExp(

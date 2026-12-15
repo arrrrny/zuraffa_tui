@@ -38,9 +38,9 @@ import 'dart:io';
 import 'package:nocterm/nocterm.dart' as nocterm;
 import 'package:zuraffa_core/runtime.dart';
 
-import '../core/component.dart';
 import '../edge/tty_guard.dart';
 import '../input/key_bindings.dart';
+import '../routing/tui_app.dart';
 import '../runtime/zuraffa_tui.dart';
 import '../theme/theme.dart';
 
@@ -154,10 +154,11 @@ abstract interface class TuiSignals {
 
 /// Boots and runs one TUI session to completion.
 ///
-/// The default is [ZuraffaTui.run]'s signature: a [Screen] plus the optional
-/// context / theme / keys. Tests inject a fake to drive the lifecycle.
+/// The default is [ZuraffaTui.run]'s signature: a root [Component] plus the
+/// optional context / theme / keys. Tests inject a fake to drive the
+/// lifecycle.
 typedef TuiScreenRunner = Future<void> Function(
-  Screen screen, {
+  nocterm.Component screen, {
   ZfaContext? context,
   ZuraffaTuiTheme? theme,
   KeyBindings? keys,
@@ -196,8 +197,13 @@ class TuiEntry {
   /// Runs [screen] as the process's TUI, returning the process exit code.
   ///
   /// [args] is the raw command line (without the executable name); the
-  /// scaffold owns `-h` / `--help` / `--version` and rejects anything else.
-  Future<int> run(Screen screen, {List<String> args = const []}) async {
+  /// scaffold owns `-h` / `--help` / `--version` / `--route` and rejects
+  /// anything else. `--route tasks/123` deep-links a [TuiApp] root to that
+  /// route; roots that are not a [TuiApp] ignore it.
+  Future<int> run(
+    nocterm.Component screen, {
+    List<String> args = const [],
+  }) async {
     final cli = _CliArgs.parse(args);
     switch (cli.action) {
       case _CliAction.help:
@@ -236,11 +242,18 @@ class TuiEntry {
       // A signal may have arrived between the TTY check and the session
       // start; honoring it here avoids booting an engine nobody wants.
       if (_shutdownRequested.isCompleted) return TuiExitCode.ok;
-      return await _runSession(screen);
+      return await _runSession(_withRoute(screen, cli.route));
     } finally {
       await _cancelSignalHandlers();
       await _finalize();
     }
+  }
+
+  /// Applies a `--route` deep link to a [TuiApp] root; other roots are
+  /// returned unchanged.
+  static nocterm.Component _withRoute(nocterm.Component screen, String? route) {
+    if (route == null || route.isEmpty || screen is! TuiApp) return screen;
+    return screen.withInitialRoute(route);
   }
 
   /// Registers an asynchronous write that must settle before the terminal is
@@ -266,7 +279,7 @@ class TuiEntry {
     );
   }
 
-  Future<int> _runSession(Screen screen) async {
+  Future<int> _runSession(nocterm.Component screen) async {
     // Future.sync turns a synchronous runner throw into a failed future, so
     // it takes the same catch path as an async error (exit code 70).
     final session = Future.sync(
@@ -421,34 +434,48 @@ class TuiEntry {
     'Runs the terminal UI on an interactive terminal (TTY).',
     '',
     'Options:',
-    '  -h, --help     Print this help and exit.',
-    '      --version  Print the version and exit.',
+    '  -h, --help         Print this help and exit.',
+    '      --version      Print the version and exit.',
+    '      --route <name> Open a deep-link route at startup (TuiApp roots).',
   ].join('\n');
 }
 
 enum _CliAction { run, help, version }
 
 class _CliArgs {
-  const _CliArgs(this.action, this.unknown);
+  const _CliArgs(this.action, this.unknown, this.route);
 
   factory _CliArgs.parse(List<String> args) {
     var action = _CliAction.run;
+    String? route;
     final unknown = <String>[];
-    for (final arg in args) {
+    for (var index = 0; index < args.length; index++) {
+      final arg = args[index];
       switch (arg) {
         case '-h' || '--help':
           action = _CliAction.help;
         case '--version':
           if (action != _CliAction.help) action = _CliAction.version;
+        case '--route':
+          if (index + 1 < args.length) {
+            route = args[++index];
+          } else {
+            unknown.add(arg);
+          }
         default:
-          unknown.add(arg);
+          if (arg.startsWith('--route=')) {
+            route = arg.substring('--route='.length);
+          } else {
+            unknown.add(arg);
+          }
       }
     }
-    return _CliArgs(action, unknown);
+    return _CliArgs(action, unknown, route);
   }
 
   final _CliAction action;
   final List<String> unknown;
+  final String? route;
 }
 
 /// The real terminal, backed by this process's stdout.
