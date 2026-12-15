@@ -1,5 +1,7 @@
 ## Unreleased
 
+- Documented the `equatable` 2 vs 3 conflict with `zuraffa_codegen` and the
+  verified `dependency_overrides: equatable: ^3.0.0` workaround (#32).
 - `TuiEntry` CLI entry scaffold (#25): `-h` / `--help` / `--version` work off a
   TTY, a piped stdout is refused with an actionable message and a non-zero
   exit, SIGINT / SIGTERM shut down cooperatively (final frame flush, tracked
