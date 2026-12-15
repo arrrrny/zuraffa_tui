@@ -26,6 +26,7 @@ export 'src/module/tui_module.dart';
 export 'src/routing/tui_app.dart';
 export 'src/routing/tui_route.dart';
 export 'src/routing/tui_session.dart';
+export 'src/runtime/mouse_reporting.dart';
 export 'src/runtime/zuraffa_tui.dart';
 export 'src/terminal/capabilities.dart';
 export 'src/terminal/clipboard.dart';

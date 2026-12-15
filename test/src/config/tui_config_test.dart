@@ -228,4 +228,49 @@ log-file = "C:\\\\temp\\\\app.log"
       expect(help, contains('--help'));
     });
   });
+
+  group('TuiConfig mouse opt-in (issue #20)', () {
+    test('is off by default', () {
+      expect(TuiConfig.load(environment: const {}).mouseEnabled, isFalse);
+    });
+
+    test('is enabled by --mouse', () {
+      expect(
+        TuiConfig.load(args: ['--mouse'], environment: const {}).mouseEnabled,
+        isTrue,
+      );
+    });
+
+    test('is enabled by the environment variable', () {
+      expect(
+        TuiConfig.load(environment: {'ZURAFFA_TUI_MOUSE': 'true'}).mouseEnabled,
+        isTrue,
+      );
+    });
+
+    test('accepts the usual boolean spellings', () {
+      bool parse(String value) => TuiConfig.load(
+        args: ['--mouse', value],
+        environment: const {},
+      ).mouseEnabled;
+
+      expect(parse('1'), isTrue);
+      expect(parse('on'), isTrue);
+      expect(parse('yes'), isTrue);
+      expect(parse('0'), isFalse);
+      expect(parse('off'), isFalse);
+      expect(parse('no'), isFalse);
+      expect(parse('false'), isFalse);
+    });
+
+    test('rejects an invalid boolean', () {
+      expect(
+        () => TuiConfig.load(
+          args: ['--mouse', 'maybe'],
+          environment: const {},
+        ).mouseEnabled,
+        throwsA(isA<TuiConfigException>()),
+      );
+    });
+  });
 }
