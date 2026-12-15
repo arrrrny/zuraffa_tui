@@ -2,6 +2,8 @@ import 'package:nocterm/nocterm.dart' as nocterm;
 
 import 'package:zuraffa_tui/src/widgets/mouse_target.dart';
 
+import '../text/display_width.dart';
+
 /// A keyboard- and mouse-navigable single-selection list for Zuraffa TUIs
 /// (issue #2, mouse support in issue #20).
 ///
@@ -103,23 +105,19 @@ class _SelectableListState extends nocterm.State<SelectableList> {
     for (var i = 0; i < component.items.length; i++) {
       final index = i;
       final selected = index == _index;
+      // Align by display width: a wide pointer glyph occupies two cells but
+      // may be one code unit (issue #22).
       final prefix = selected
           ? component.pointer
-          : ' ' * component.pointer.length;
+          : ' ' * displayWidth(component.pointer);
       rows.add(
-        // Full-width so a click anywhere on the row (not only on the painted
-        // label) selects it; the row is one display-cell row even for a wide
-        // label.
-        nocterm.SizedBox(
-          width: double.infinity,
-          child: MouseTarget(
-            onClick: (_) => setState(() => _index = _clamp(index)),
-            onDoubleClick: (_) {
-              final item = _itemAt(index);
-              if (item != null) component.onSelect?.call(item);
-            },
-            child: nocterm.Text('$prefix${component.items[index]}'),
-          ),
+        MouseTarget(
+          onClick: (_) => setState(() => _index = _clamp(index)),
+          onDoubleClick: (_) {
+            final item = _itemAt(index);
+            if (item != null) component.onSelect?.call(item);
+          },
+          child: nocterm.Text('$prefix${component.items[index]}'),
         ),
       );
     }

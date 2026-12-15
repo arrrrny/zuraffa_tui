@@ -2,12 +2,18 @@ import 'package:nocterm/nocterm.dart' as nocterm;
 
 import 'package:zuraffa_tui/src/widgets/mouse_target.dart';
 
+import '../text/display_width.dart';
+
 /// A fixed-header table widget for Zuraffa TUIs (FR-004, mouse support in
 /// issue #20).
 ///
 /// Built from Row + Column + Text (nocterm does not ship a Table widget).
 /// Headers are always rendered first, then rows; columns are aligned by
 /// padding each cell to the column's max-content width.
+///
+/// Widths are measured in terminal cells ([displayWidth]), not UTF-16 code
+/// units, so a CJK or emoji title keeps every column aligned, and cells are
+/// clipped with [fit] so a wide character is never split (issue #22).
 ///
 /// When [onRowClick] or [onRowDoubleClick] is given, each data row is a hit
 /// region reporting its zero-based index; the header row is not clickable.
@@ -46,10 +52,11 @@ class Table extends nocterm.StatelessComponent {
     final widths =
         columnWidths ??
         List<int>.generate(headers.length, (i) {
-          var max = headers[i].length;
+          var max = displayWidth(headers[i]);
           for (final row in rows) {
-            if (i < row.length && row[i].length > max) {
-              max = row[i].length;
+            if (i < row.length) {
+              final width = displayWidth(row[i]);
+              if (width > max) max = width;
             }
           }
           return max;
@@ -91,7 +98,8 @@ class Table extends nocterm.StatelessComponent {
   }
 
   nocterm.Component _paddedCell(String text, int width, {bool bold = false}) {
-    final padded = text.padRight(width);
+    // fit() pads to the cell width and clips without splitting a wide char.
+    final padded = fit(text, width);
     return nocterm.Text(padded);
   }
 }
