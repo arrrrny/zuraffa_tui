@@ -128,8 +128,9 @@ class TuiHarness {
   /// The last rendered frame as text.
   ///
   /// Lines are right-trimmed and trailing blank lines dropped, so the text is
-  /// exactly the visible frame content (wide-character continuation cells are
-  /// skipped, as the terminal does).
+  /// exactly the visible frame content. A wide glyph's continuation cell is
+  /// written as a space, so every character sits at its terminal column and
+  /// string offsets match the cell grid.
   String get lastFrameText {
     final buffer = _requireBuffer();
     final lines = <String>[];
@@ -137,9 +138,7 @@ class TuiHarness {
       final line = StringBuffer();
       for (var x = 0; x < buffer.width; x++) {
         final cell = buffer.getCell(x, y);
-        if (cell.char != '\u200B') {
-          line.write(cell.char);
-        }
+        line.write(cell.char == '\u200B' ? ' ' : cell.char);
       }
       lines.add(line.toString().trimRight());
     }
@@ -208,12 +207,32 @@ class TuiHarness {
     }
   }
 
+  /// The character the runtime attaches to a key that carries one
+  /// (`KeyboardParser`): Enter sends `'\n'`, Tab `'\t'` and Space `' '`;
+  /// arrows, Escape, Backspace and the rest carry none.
+  static final Map<LogicalKey, String> _keyCharacters = {
+    LogicalKey.enter: '\n',
+    LogicalKey.tab: '\t',
+    LogicalKey.space: ' ',
+  };
+
   /// Delivers [text] as typed characters, exactly as the runtime does: one
-  /// keyboard event per character, carrying both the logical key and the
-  /// character.
+  /// keyboard event per rune (a surrogate pair arrives as one character,
+  /// never as two), each pumped before the next so a widget rebuilds between
+  /// keys the way it does in a real terminal.
   Future<void> type(String text) async {
-    _binding.enterText(text);
-    await pump();
+    for (final rune in text.runes) {
+      final character = String.fromCharCode(rune);
+      _binding.sendKeyboardEvent(
+        KeyboardEvent(
+          logicalKey:
+              LogicalKey.fromCharacter(character) ??
+              LogicalKey(rune, 'char($character)'),
+          character: character,
+        ),
+      );
+      await pump();
+    }
   }
 
   /// Delivers one key press and renders the resulting frame.
@@ -221,7 +240,13 @@ class TuiHarness {
   /// [key] is a [LogicalKey] or a case-insensitive key name (`'Enter'`,
   /// `'ArrowDown'`, `'Escape'`, ...).
   Future<void> press(Object key) async {
-    _binding.sendKeyboardEvent(KeyboardEvent(logicalKey: _resolveKey(key)));
+    final logicalKey = _resolveKey(key);
+    _binding.sendKeyboardEvent(
+      KeyboardEvent(
+        logicalKey: logicalKey,
+        character: _keyCharacters[logicalKey],
+      ),
+    );
     await pump();
   }
 

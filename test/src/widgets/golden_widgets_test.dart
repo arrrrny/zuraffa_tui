@@ -46,7 +46,12 @@ void main() {
   });
 
   test('Progress', () async {
+    // Progress documents `width` (default 20) and a one-row bar, but
+    // ProgressBar has no width of its own and the root is laid out with tight
+    // terminal constraints (a SizedBox cannot shrink it). Shrink the harness
+    // instead of blessing a full-terminal frame that contradicts the API.
     await harness.mount(const Progress(value: 0.5));
+    await harness.resize(20, 1);
     await expectGolden(harness, 'progress');
   });
 

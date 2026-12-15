@@ -87,7 +87,71 @@ void main() {
       await harness.press('ArrowDown');
       await harness.press(LogicalKey.escape);
 
-      expect(events, ['keyJ:j', 'keyJ:j', 'enter:', 'arrowDown:', 'escape:']);
+      // Enter carries '\n' at runtime (KeyboardParser); arrows and Escape
+      // carry no character.
+      expect(events, ['keyJ:j', 'keyJ:j', 'enter:\n', 'arrowDown:', 'escape:']);
+    });
+
+    test('keeps wide glyphs at their terminal columns', () async {
+      await harness.mount(const Text('界a'));
+
+      final grid = harness.lastFrameCells;
+      expect(grid[0][0].char, '界');
+      expect(grid[0][1].char, '\u200B'); // the continuation cell
+      expect(grid[0][2].char, 'a');
+
+      // One placeholder per continuation cell, so 'a' is at string index 2,
+      // the same column the terminal paints it in.
+      expect(harness.lastFrameText, '界 a');
+    });
+
+    test('type delivers one event per rune, one frame at a time', () async {
+      final events = <String>[];
+      final framesAtDelivery = <int>[];
+      await harness.mount(
+        Focusable(
+          focused: true,
+          onKeyEvent: (event) {
+            events.add(
+              '${event.logicalKey.debugName}:${event.character ?? ''}',
+            );
+            framesAtDelivery.add(harness.frameCount);
+            return true;
+          },
+          child: const Text('recorder'),
+        ),
+      );
+
+      await harness.type('a😀b');
+
+      // The emoji is one event carrying the whole character, not two corrupt
+      // surrogate halves.
+      expect(events, ['keyA:a', 'char(😀):😀', 'keyB:b']);
+      // Each key was routed before the next frame was drawn, so the widget
+      // sees the tree the previous key produced.
+      expect(framesAtDelivery, [1, 2, 3]);
+    });
+
+    test('pumpAndSettle renders until nothing is scheduled', () async {
+      await harness.mount(const Text('static'));
+      final before = harness.frameCount;
+
+      await harness.pumpAndSettle();
+
+      expect(harness.frameCount, before + 1);
+      expect(harness.frames.last, 'static');
+    });
+
+    test('pumpAndSettle throws when frames keep being scheduled', () async {
+      await harness.mount(const _TickerProbe());
+
+      await expectLater(
+        harness.pumpAndSettle(
+          step: const Duration(milliseconds: 100),
+          maxIterations: 3,
+        ),
+        throwsA(isA<StateError>()),
+      );
     });
 
     test('resize relayouts the tree and keeps widget state', () async {
