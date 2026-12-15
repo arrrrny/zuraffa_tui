@@ -65,6 +65,10 @@ export 'package:zuraffa_tui/src/widgets/log_viewer.dart'
         LogSeverity,
         LogViewer;
 
+// Paged tab strip + pages (issue #10).
+export 'package:zuraffa_tui/src/widgets/tab_bar.dart' show TabBar;
+export 'package:zuraffa_tui/src/widgets/tab_view.dart' show TabPage, TabView;
+
 // Terminal link / clipboard widget (issue #21).
 export 'package:zuraffa_tui/src/widgets/link_text.dart' show LinkText;
 
