@@ -1,5 +1,11 @@
 ## Unreleased
 
+Periodic refresh ticker (issue #17):
+- Add `Ticker`: a drift-free periodic ticker on an injectable clock, pausable
+  through `enabled` (one catch-up tick on resume) and cancelled by
+  `dispose()`.
+- Add `TickerScope`: shares one `Ticker` across a subtree through
+  `TickerScope.of(context)` and rebuilds dependents on every tick.
 - Documented the `equatable` 2 vs 3 conflict with `zuraffa_codegen` and the
   verified `dependency_overrides: equatable: ^3.0.0` workaround (#32).
 - `TuiEntry` CLI entry scaffold (#25): `-h` / `--help` / `--version` work off a
