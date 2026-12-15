@@ -36,6 +36,7 @@ void main() {
       expect(frame, contains('t-1042'));
       expect(frame, contains('ready'));
       expect(frame, contains('j'));
+      expect(frame, contains('q quit'));
       expect(frame, contains('actions'));
     });
 
@@ -70,8 +71,13 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 10));
       await harness.pumpAndSettle();
 
-      expect(key.currentState!.selectedTask.state, anyOf('done', 'failed'));
-      expect(harness.lastFrameText, contains('done'));
+      final task = key.currentState!.selectedTask;
+      expect(task.attempts, 2);
+      expect(task.state, isIn(const <String>['done', 'failed']));
+      expect(
+        key.currentState!.logLines,
+        anyElement(startsWith('sync ${task.id} → ')),
+      );
     });
 
     test('the fake ticker streams into the log viewer', () async {

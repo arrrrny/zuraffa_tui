@@ -261,7 +261,9 @@ class OperatorConsoleState extends TuiScreenState<OperatorConsoleScreen> {
       ..bind(KeyScope.overlay('confirm'), 'enter', 'confirm.yes')
       ..bind(KeyScope.overlay('confirm'), 'n', 'confirm.no')
       ..bind(KeyScope.overlay('confirm'), 'escape', 'confirm.no');
-    map.pushScope(KeyScope.board);
+    map
+      ..pushScope(KeyScope.app)
+      ..pushScope(KeyScope.board);
     return map;
   }
 
@@ -489,13 +491,22 @@ class OperatorConsoleState extends TuiScreenState<OperatorConsoleScreen> {
       _status = 'running ${command.id}…';
     });
     _appendLog('▶ ${command.label}');
-    await command.run();
-    if (!mounted) return;
-    setState(() {
-      _busy = false;
-      _status = '${command.id} done';
-    });
-    _appendLog('✔ ${command.label}');
+    try {
+      await command.run();
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _status = '${command.id} done';
+      });
+      _appendLog('✔ ${command.label}');
+    } catch (error) {
+      if (!mounted) return;
+      _appendLog('✖ ${command.label}: $error');
+      setState(() {
+        _busy = false;
+        _status = '${command.id} failed';
+      });
+    }
   }
 
   /// One fake ticker tick: append the next streamed line to the log viewer.
