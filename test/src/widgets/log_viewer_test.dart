@@ -68,7 +68,7 @@ void main() {
     tearDown(() => controller.close());
 
     Future<nocterm.NoctermTester> pumpViewer(
-      LogViewer viewer, {
+      nocterm.Component viewer, {
       nocterm.Size size = const nocterm.Size(40, 10),
     }) async {
       final tester = await nocterm.NoctermTester.create(size: size);
@@ -185,11 +185,11 @@ void main() {
         await settle(tester);
 
         await typeCharacter(tester, '/');
-        for (final character in 'alpha'.split('')) {
+        for (final character in 'ALPHA'.split('')) {
           await typeCharacter(tester, character);
         }
 
-        expect(tester.terminalState.getText(), contains('/alpha'));
+        expect(tester.terminalState.getText(), contains('/ALPHA'));
 
         final highlighted = tester.terminalState.getStyledText().where(
           (segment) =>
@@ -200,15 +200,89 @@ void main() {
 
         await tester.sendKey(nocterm.LogicalKey.enter);
         await tester.pump();
-        expect(tester.terminalState.getText(), contains('/alpha 1/3'));
+        expect(tester.terminalState.getText(), contains('/ALPHA 1/3'));
 
         await typeCharacter(tester, 'n');
-        expect(tester.terminalState.getText(), contains('/alpha 2/3'));
+        expect(tester.terminalState.getText(), contains('/ALPHA 2/3'));
 
         await typeCharacter(tester, 'N');
-        expect(tester.terminalState.getText(), contains('/alpha 1/3'));
+        expect(tester.terminalState.getText(), contains('/ALPHA 1/3'));
       },
     );
+
+    test('a stream error is shown instead of escaping as uncaught', () async {
+      final tester = await pumpViewer(LogViewer(stream: controller.stream));
+
+      controller.addError(StateError('boom'));
+      await settle(tester);
+
+      expect(
+        tester.terminalState.getText(),
+        contains('stream error: Bad state: boom'),
+      );
+    });
+
+    test('keeps the current match when the oldest match is evicted', () async {
+      final tester = await pumpViewer(
+        LogViewer(stream: controller.stream, maxLines: 5),
+      );
+
+      for (final line in ['m0', 'x', 'm1', 'y', 'm2']) {
+        controller.add(line);
+      }
+      await settle(tester);
+
+      await typeCharacter(tester, '/');
+      await typeCharacter(tester, 'm');
+      await tester.sendKey(nocterm.LogicalKey.enter);
+      await tester.pump();
+      await typeCharacter(tester, 'n');
+      expect(tester.terminalState.getText(), contains('/m 2/3'));
+
+      controller.add('z'); // evicts m0, the oldest match
+      await settle(tester);
+
+      expect(tester.terminalState.getText(), contains('/m 1/2'));
+    });
+
+    test('follow stays active when the footer grows', () async {
+      final tester = await pumpViewer(
+        LogViewer(stream: controller.stream),
+        size: const nocterm.Size(30, 10),
+      );
+
+      for (var i = 0; i < 20; i++) {
+        controller.add('aaaa-$i');
+      }
+      await settle(tester);
+
+      // No prefix of the query matches any line, so nothing here jumps to a
+      // match; only the footer wrapping (and the viewport shrinking) happens.
+      await typeCharacter(tester, '/');
+      for (final character in 'zzzzzzzzzzzzzzzzzzzzzzzzzzzzzz'.split('')) {
+        await typeCharacter(tester, character);
+      }
+
+      expect(tester.terminalState.getText(), contains('[following]'));
+    });
+
+    test('honours a maxLines change after mount', () async {
+      final tester = await pumpViewer(_ConfigurableHost(controller));
+
+      for (var i = 0; i < 8; i++) {
+        controller.add('line-$i');
+      }
+      await settle(tester);
+      expect(tester.terminalState.getText(), contains('line-0'));
+
+      tester.findState<_ConfigurableHostState>().setMaxLines(3);
+      await tester.pump();
+      await tester.pump();
+
+      final text = tester.terminalState.getText();
+      expect(text, contains('line-7'));
+      expect(text, isNot(contains('line-0')));
+    });
 
     test(
       'keeps the buffer bounded and says how many lines were dropped',
@@ -256,4 +330,26 @@ void main() {
       expect(colored, isNotEmpty, reason: 'ERROR lines are red');
     });
   });
+}
+
+/// Hosts a [LogViewer] whose `maxLines` can change after mount, so the
+/// `didUpdateComponent` path is exercised (pumping a new root widget would
+/// remount the state instead of updating it).
+class _ConfigurableHost extends nocterm.StatefulComponent {
+  const _ConfigurableHost(this.controller);
+
+  final StreamController<String> controller;
+
+  @override
+  nocterm.State<_ConfigurableHost> createState() => _ConfigurableHostState();
+}
+
+class _ConfigurableHostState extends nocterm.State<_ConfigurableHost> {
+  int _maxLines = 10;
+
+  void setMaxLines(int value) => setState(() => _maxLines = value);
+
+  @override
+  nocterm.Component build(nocterm.BuildContext context) =>
+      LogViewer(stream: component.controller.stream, maxLines: _maxLines);
 }

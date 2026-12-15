@@ -38,15 +38,18 @@ enum LogSeverity {
 /// One parsed log line.
 class LogLine {
   /// Creates a log line.
-  const LogLine(
+  LogLine(
     this.text, {
     this.number,
     this.timestamp,
     this.severity = LogSeverity.info,
-  });
+  }) : lowerText = text.toLowerCase();
 
   /// The line's message text.
   final String text;
+
+  /// [text] folded to lower case once, for case-insensitive search.
+  final String lowerText;
 
   /// One-based line number in the stream, when known.
   final int? number;
@@ -276,13 +279,12 @@ class _LogViewerState extends nocterm.State<LogViewer> {
   bool _searching = false;
   String _query = '';
   String _needle = '';
-  final List<LogLine> _matches = <LogLine>[];
+  final List<int> _matches = <int>[]; // buffer indices, oldest first
   int _matchIndex = -1;
-  bool _suppressPause = false;
 
   LogLine? get _currentMatch {
     if (_matches.isEmpty || _matchIndex < 0) return null;
-    return _matches[_matchIndex.clamp(0, _matches.length - 1)];
+    return _buffer[_matches[_matchIndex.clamp(0, _matches.length - 1)]];
   }
 
   @override
@@ -296,7 +298,6 @@ class _LogViewerState extends nocterm.State<LogViewer> {
     }
     _ownsScroll = component.scrollController == null;
     _scroll = component.scrollController ?? nocterm.ScrollController();
-    _scroll.addListener(_handleScroll);
     _subscribe();
     if (_follow) _scheduleScrollToEnd();
   }
@@ -309,36 +310,67 @@ class _LogViewerState extends nocterm.State<LogViewer> {
       _subscription = null;
       _subscribe();
     }
+    if (component.maxLines != old.maxLines) {
+      final rebuilt = LogBuffer(maxLines: component.maxLines);
+      for (var i = 0; i < _buffer.length; i++) {
+        rebuilt.add(_buffer[i]);
+      }
+      _buffer = rebuilt;
+      _rebuildMatches();
+    }
+    if (component.scrollController != old.scrollController) {
+      if (_ownsScroll) _scroll.dispose();
+      _ownsScroll = component.scrollController == null;
+      _scroll = component.scrollController ?? nocterm.ScrollController();
+    }
   }
 
   void _subscribe() {
-    _subscription = component.stream?.listen(_onLine);
+    _subscription = component.stream?.listen(_onLine, onError: _onError);
   }
 
   @override
   void dispose() {
     _subscription?.cancel();
-    _scroll.removeListener(_handleScroll);
     if (_ownsScroll) _scroll.dispose();
     super.dispose();
   }
 
   void _onLine(String raw) {
     if (!mounted) return;
-    final line = component.parser(raw, _nextIndex++);
+    _append(component.parser(raw, _nextIndex++));
+  }
+
+  void _onError(Object error, StackTrace stackTrace) {
+    if (!mounted) return;
+    _append(
+      LogLine(
+        'stream error: $error',
+        number: _nextIndex++ + 1,
+        severity: LogSeverity.error,
+      ),
+    );
+  }
+
+  void _append(LogLine line) {
     final dropped = _buffer.add(line);
-    if (dropped != null &&
-        _matches.isNotEmpty &&
-        identical(_matches.first, dropped)) {
-      _matches.removeAt(0);
-      if (_matches.isEmpty) {
-        _matchIndex = -1;
-      } else if (_matchIndex >= _matches.length) {
-        _matchIndex = _matches.length - 1;
+    if (dropped != null) {
+      // Every held match moved down one slot; the oldest may have just left.
+      for (var i = 0; i < _matches.length; i++) {
+        _matches[i]--;
       }
+      if (_matches.isNotEmpty && _matches.first < 0) {
+        _matches.removeAt(0);
+        if (_matches.isEmpty) {
+          _matchIndex = -1;
+        } else if (_matchIndex > 0) {
+          _matchIndex--;
+        }
+      }
+      if (_matchIndex >= _matches.length) _matchIndex = _matches.length - 1;
     }
-    if (_needle.isNotEmpty && _lineMatches(line)) {
-      _matches.add(line);
+    if (_lineMatches(line)) {
+      _matches.add(_buffer.length - 1);
       if (_matchIndex < 0) _matchIndex = 0;
     }
     setState(() {});
@@ -346,26 +378,22 @@ class _LogViewerState extends nocterm.State<LogViewer> {
   }
 
   bool _lineMatches(LogLine line) =>
-      _needle.isNotEmpty && line.text.toLowerCase().contains(_needle);
+      _needle.isNotEmpty && line.lowerText.contains(_needle);
 
-  void _handleScroll() {
-    if (_suppressPause || !_follow) return;
-    // Metrics grow when lines arrive; only a position behind the end that
-    // was not produced by our own auto-scroll means the user scrolled up.
-    if (_scroll.offset < _scroll.maxScrollExtent) {
-      setState(() => _follow = false);
+  void _rebuildMatches() {
+    _matches.clear();
+    _matchIndex = -1;
+    if (_needle.isEmpty) return;
+    for (var i = 0; i < _buffer.length; i++) {
+      if (_lineMatches(_buffer[i])) _matches.add(i);
     }
+    if (_matches.isNotEmpty) _matchIndex = 0;
   }
 
   void _scheduleScrollToEnd() {
-    _suppressPause = true;
     nocterm.SchedulerBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) {
-        _suppressPause = false;
-        return;
-      }
+      if (!mounted) return;
       _scroll.jumpTo(_scroll.maxScrollExtent);
-      _suppressPause = false;
     });
   }
 
@@ -387,27 +415,9 @@ class _LogViewerState extends nocterm.State<LogViewer> {
     setState(() {
       _query = query;
       _needle = query.toLowerCase();
-      _matches.clear();
-      _matchIndex = -1;
-      if (_needle.isEmpty) return;
-      for (var i = 0; i < _buffer.length; i++) {
-        final line = _buffer[i];
-        if (_lineMatches(line)) _matches.add(line);
-      }
-      if (_matches.isNotEmpty) _matchIndex = 0;
+      _rebuildMatches();
     });
-    final current = _currentMatch;
-    if (current != null) {
-      final index = _indexOf(current);
-      if (index >= 0) _scrollToLine(index);
-    }
-  }
-
-  int _indexOf(LogLine line) {
-    for (var i = 0; i < _buffer.length; i++) {
-      if (identical(_buffer[i], line)) return i;
-    }
-    return -1;
+    if (!_matches.isEmpty) _scrollToLine(_matches[_matchIndex]);
   }
 
   void _startSearch() {
@@ -439,8 +449,7 @@ class _LogViewerState extends nocterm.State<LogViewer> {
     setState(() {
       _matchIndex = (_matchIndex + delta + _matches.length) % _matches.length;
     });
-    final index = _indexOf(_matches[_matchIndex]);
-    if (index >= 0) _scrollToLine(index);
+    _scrollToLine(_matches[_matchIndex]);
   }
 
   bool _onKey(nocterm.KeyboardEvent event) {
@@ -551,7 +560,7 @@ class _LogViewerState extends nocterm.State<LogViewer> {
       return nocterm.Text(line.text, style: baseStyle, maxLines: 1);
     }
 
-    final lower = line.text.toLowerCase();
+    final lower = line.lowerText;
     final current = _currentMatch;
     final isCurrent = identical(line, current);
     final matchStyle = component.matchStyle ?? _defaultMatchStyle;
