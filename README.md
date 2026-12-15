@@ -104,6 +104,7 @@ Future<void> main(List<String> args) async {
 | `--theme` | `ZURAFFA_TUI_THEME` | `default` |
 | `--log-level` | `ZURAFFA_TUI_LOG_LEVEL` | `info` |
 | `--log-file` | `ZURAFFA_TUI_LOG_FILE` | `~/.zuraffa_tui/logs/zuraffa_tui.log` |
+| `--mouse` | `ZURAFFA_TUI_MOUSE` | `false` |
 | `--config` | `ZURAFFA_TUI_CONFIG` | (none) |
 
 `ZuraffaTui.run(..., config: ...)` installs a `TuiLog` writing to

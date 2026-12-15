@@ -282,4 +282,60 @@ void main() {
       expect(text, contains('detail-for-selection'));
     });
   });
+
+  group('SelectableList mouse support (issue #20)', () {
+    test('clicking a row selects it', () async {
+      final tester = await nocterm.NoctermTester.create(
+        size: const nocterm.Size(30, 6),
+      );
+      addTearDown(tester.dispose);
+
+      await tester.pumpComponent(
+        const SelectableList(items: ['alpha', 'beta', 'gamma']),
+      );
+      await tester.pump();
+
+      await tester.tap(1, 2);
+
+      final text = tester.terminalState.getText();
+      expect(text, contains('> gamma'));
+      expect(text, isNot(contains('> alpha')));
+    });
+
+    test('double-clicking a row activates it via onSelect', () async {
+      final tester = await nocterm.NoctermTester.create(
+        size: const nocterm.Size(30, 6),
+      );
+      addTearDown(tester.dispose);
+
+      final activated = <String>[];
+      await tester.pumpComponent(
+        SelectableList(
+          items: const ['alpha', 'beta', 'gamma'],
+          onSelect: activated.add,
+        ),
+      );
+      await tester.pump();
+
+      await tester.tap(1, 1);
+      await tester.tap(1, 1);
+
+      expect(activated, ['beta']);
+    });
+
+    test('a wide-character row still occupies exactly one cell row', () async {
+      final tester = await nocterm.NoctermTester.create(
+        size: const nocterm.Size(30, 6),
+      );
+      addTearDown(tester.dispose);
+
+      await tester.pumpComponent(const SelectableList(items: ['日本語', 'beta']));
+      await tester.pump();
+
+      // 日本語 paints six cells but one row: the click on row 1 selects beta.
+      await tester.tap(1, 1);
+
+      expect(tester.terminalState.getText(), contains('> beta'));
+    });
+  });
 }

@@ -37,3 +37,9 @@ export 'package:zuraffa_tui/src/widgets/grid_view.dart' show GridView;
 export 'package:zuraffa_tui/src/widgets/selectable_list.dart'
     show SelectableList;
 export 'package:zuraffa_tui/src/widgets/sidebar_detail.dart' show SidebarDetail;
+
+// Mouse support (issue #20): a hit-test wrapper and display-cell coordinates.
+export 'package:zuraffa_tui/src/input/display_cells.dart'
+    show CellPosition, DisplayCells;
+export 'package:zuraffa_tui/src/widgets/mouse_target.dart'
+    show MouseTarget, WheelDirection;
