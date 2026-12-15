@@ -1,0 +1,195 @@
+import 'dart:io';
+
+import 'package:test/test.dart';
+import 'package:zuraffa_tui/src/config/tui_config.dart';
+import 'package:zuraffa_tui/src/logging/tui_log.dart';
+import 'package:zuraffa_tui/src/theme/theme.dart';
+
+void main() {
+  group('TuiConfig precedence (args > env > file > defaults)', () {
+    test('args win over env, file and defaults', () {
+      final config = TuiConfig.load(
+        args: ['--pool-url', 'http://from-args', '--log-level=debug'],
+        environment: {
+          'ZURAFFA_TUI_POOL_URL': 'http://from-env',
+          'ZURAFFA_TUI_LOG_LEVEL': 'warn',
+        },
+        fileValues: {
+          'pool-url': 'http://from-file',
+          'log-level': 'error',
+          'refresh-period': '250ms',
+        },
+      );
+
+      expect(config.poolUrl, 'http://from-args');
+      expect(config.logLevel, TuiLogLevel.debug);
+      // Untouched by args/env: the file value beats the default.
+      expect(config.refreshPeriod, const Duration(milliseconds: 250));
+    });
+
+    test('env wins over file and defaults when args are absent', () {
+      final config = TuiConfig.load(
+        environment: {'ZURAFFA_TUI_POOL_URL': 'http://from-env'},
+        fileValues: {'pool-url': 'http://from-file'},
+      );
+
+      expect(config.poolUrl, 'http://from-env');
+    });
+
+    test('file wins over defaults when args and env are absent', () {
+      final config = TuiConfig.load(
+        environment: const {},
+        fileValues: {'pool-url': 'http://from-file'},
+      );
+
+      expect(config.poolUrl, 'http://from-file');
+    });
+
+    test('defaults apply when nothing else is set', () {
+      final config = TuiConfig.load(environment: const {});
+
+      expect(config.poolUrl, 'http://127.0.0.1:8888');
+      expect(config.tokenSource, 'env');
+      expect(config.refreshPeriod, const Duration(seconds: 1));
+      expect(config.themeName, 'default');
+      expect(config.logLevel, TuiLogLevel.info);
+      expect(config.logFile, TuiConfig.defaultLogFilePath);
+    });
+  });
+
+  group('TuiConfig file parsing', () {
+    late Directory dir;
+
+    setUp(() => dir = Directory.systemTemp.createTempSync('tui-config-'));
+    tearDown(() => dir.deleteSync(recursive: true));
+
+    test('reads a JSON config file', () {
+      final file = File('${dir.path}/config.json')
+        ..writeAsStringSync(
+          '{"tui": {"pool-url": "http://json", "log_level": "debug"},'
+          ' "refresh-period": "2s"}',
+        );
+
+      final config = TuiConfig.load(
+        environment: const {},
+        configFile: file.path,
+      );
+
+      expect(config.poolUrl, 'http://json');
+      expect(config.logLevel, TuiLogLevel.debug);
+      expect(config.refreshPeriod, const Duration(seconds: 2));
+      expect(config.configFile, file.path);
+    });
+
+    test('reads a TOML config file', () {
+      final file = File('${dir.path}/config.toml')
+        ..writeAsStringSync('''
+# Zuraffa TUI config
+[tui]
+pool-url = "http://toml"   # inline comment
+log-level = "warn"
+
+refresh-period = "500ms"
+''');
+
+      final config = TuiConfig.load(
+        environment: const {},
+        configFile: file.path,
+      );
+
+      expect(config.poolUrl, 'http://toml');
+      expect(config.logLevel, TuiLogLevel.warn);
+      expect(config.refreshPeriod, const Duration(milliseconds: 500));
+    });
+
+    test('--config selects the file', () {
+      final file = File('${dir.path}/config.json')
+        ..writeAsStringSync('{"theme": "default"}');
+
+      final config = TuiConfig.load(
+        args: ['--config', file.path],
+        environment: const {},
+      );
+
+      expect(config.configFile, file.path);
+    });
+
+    test('rejects a missing config file', () {
+      expect(
+        () => TuiConfig.load(
+          environment: const {},
+          configFile: '${dir.path}/missing.json',
+        ),
+        throwsA(isA<TuiConfigException>()),
+      );
+    });
+  });
+
+  group('TuiConfig typed accessors', () {
+    test('parses duration units', () {
+      Duration duration(String value) => TuiConfig.load(
+        args: ['--refresh-period', value],
+        environment: const {},
+      ).refreshPeriod;
+
+      expect(duration('250ms'), const Duration(milliseconds: 250));
+      expect(duration('2s'), const Duration(seconds: 2));
+      expect(duration('1.5m'), const Duration(seconds: 90));
+      expect(duration('1h'), const Duration(hours: 1));
+      expect(duration('3'), const Duration(seconds: 3));
+    });
+
+    test('rejects an invalid duration', () {
+      expect(
+        () => TuiConfig.load(
+          args: ['--refresh-period', 'soon'],
+          environment: const {},
+        ).refreshPeriod,
+        throwsA(isA<TuiConfigException>()),
+      );
+    });
+
+    test('rejects an unknown log level', () {
+      expect(
+        () => TuiConfig.load(
+          args: ['--log-level', 'loud'],
+          environment: const {},
+        ).logLevel,
+        throwsA(isA<TuiConfigException>()),
+      );
+    });
+
+    test('resolves the default theme by name', () {
+      final config = TuiConfig.load(environment: const {});
+
+      expect(config.resolveTheme(), ZuraffaTuiTheme.defaultTheme());
+    });
+
+    test('rejects an unknown theme name', () {
+      final config = TuiConfig.load(
+        args: ['--theme', 'neon'],
+        environment: const {},
+      );
+
+      expect(() => config.resolveTheme(), throwsA(isA<TuiConfigException>()));
+    });
+  });
+
+  group('TuiConfig --help', () {
+    test('renders every flag with its env var and default', () {
+      final config = TuiConfig.load(args: ['--help'], environment: const {});
+      final help = config.renderHelp();
+
+      expect(config.helpRequested, isTrue);
+      for (final key in TuiConfigKey.values) {
+        expect(
+          help,
+          contains('--${key.flag}'),
+          reason: 'missing --${key.flag}',
+        );
+        expect(help, contains(key.envVar), reason: 'missing ${key.envVar}');
+      }
+      expect(help, contains('--help'));
+    });
+  });
+}

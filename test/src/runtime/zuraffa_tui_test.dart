@@ -1,4 +1,8 @@
+import 'dart:io';
+
 import 'package:test/test.dart';
+import 'package:zuraffa_tui/src/config/tui_config.dart';
+import 'package:zuraffa_tui/src/logging/tui_log.dart';
 import 'package:zuraffa_tui/src/runtime/zuraffa_tui.dart';
 import 'package:zuraffa_tui/src/core/component.dart';
 import 'package:zuraffa_core/runtime.dart';
@@ -22,11 +26,33 @@ void main() {
             ZfaContext? context,
             ZuraffaTuiTheme? theme,
             KeyBindings? keys,
+            TuiConfig? config,
           })
         >(),
-        reason:
-            'ZuraffaTui.run must accept a Screen + named context/theme/keys',
+        reason: 'ZuraffaTui.run must accept a Screen + named context/theme/keys/config',
       );
+    });
+
+    test('A2: config and logger are exposed through the ZfaContext', () {
+      final dir = Directory.systemTemp.createTempSync('tui-runtime-');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final config = TuiConfig.load(
+        args: ['--log-level', 'debug'],
+        environment: const {},
+      );
+      final log = TuiLog(filePath: '${dir.path}/app.log');
+
+      final context = ZfaContext.root().child(
+        metadata: {
+          TuiRuntimeMetadata.config: config,
+          TuiRuntimeMetadata.log: log,
+        },
+      );
+
+      expect(context.tuiConfig, same(config));
+      expect(context.tuiLog, same(log));
+      expect(ZfaContext.root().tuiConfig, isNull);
+      expect(ZfaContext.root().tuiLog, isNull);
     });
   });
 }

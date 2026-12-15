@@ -1,10 +1,34 @@
+import 'dart:io';
+
 import 'package:nocterm/nocterm.dart' as nocterm;
 import 'package:zuraffa_core/runtime.dart';
 
+import 'package:zuraffa_tui/src/config/tui_config.dart';
 import 'package:zuraffa_tui/src/core/component.dart';
 import 'package:zuraffa_tui/src/edge/tty_guard.dart';
 import 'package:zuraffa_tui/src/input/key_bindings.dart';
+import 'package:zuraffa_tui/src/logging/tui_log.dart';
 import 'package:zuraffa_tui/src/theme/theme.dart';
+
+/// [ZfaContext.metadata] keys under which [ZuraffaTui.run] publishes the
+/// session's configuration and logger.
+abstract final class TuiRuntimeMetadata {
+  /// Metadata key carrying the resolved [TuiConfig].
+  static const String config = 'tui.config';
+
+  /// Metadata key carrying the session [TuiLog].
+  static const String log = 'tui.log';
+}
+
+/// Typed access to the config and logger [ZuraffaTui.run] publishes on the
+/// [ZfaContext] metadata.
+extension TuiContextMetadata on ZfaContext {
+  /// The session configuration, when the runtime was given one.
+  TuiConfig? get tuiConfig => metadata[TuiRuntimeMetadata.config] as TuiConfig?;
+
+  /// The session logger, when the runtime was given a configuration.
+  TuiLog? get tuiLog => metadata[TuiRuntimeMetadata.log] as TuiLog?;
+}
 
 /// Standardized entry point for a Zuraffa TUI application.
 ///
@@ -22,12 +46,18 @@ import 'package:zuraffa_tui/src/theme/theme.dart';
 ///   (FR-005). When `null`, defaults to [ZuraffaTuiTheme.defaultTheme].
 /// * [keys] — canonical [KeyBindings] with plugin / app override precedence
 ///   (FR-006). When `null`, defaults to [KeyBindings.defaults].
+/// * [config] — resolved [TuiConfig]. When given, its log level and log file
+///   install a [TuiLog] for the session and both the config and the logger are
+///   published on the context metadata (see [TuiContextMetadata]). Its theme
+///   is used when [theme] is `null`, and `--help` prints [TuiConfig.renderHelp]
+///   to stdout and returns without starting the TUI.
 ///
 /// ```dart
 /// Future<void> main() async {
 ///   await ZuraffaTui.run(
 ///     const HelloScreen(),
 ///     context: appContext,
+///     config: TuiConfig.load(args: Platform.args),
 ///   );
 /// }
 /// ```
@@ -50,27 +80,56 @@ class ZuraffaTui {
     ZfaContext? context,
     ZuraffaTuiTheme? theme,
     KeyBindings? keys,
+    TuiConfig? config,
   }) async {
-    final resolvedContext = context ?? ZfaContext.root();
-    final resolvedTheme = theme ?? ZuraffaTuiTheme.defaultTheme();
+    final baseContext = context ?? ZfaContext.root();
+
+    // `--help` is a plain CLI answer: print the flag table before touching the
+    // terminal (it must work on a non-TTY too) and return without booting.
+    if (config?.helpRequested ?? false) {
+      stdout.writeln(config!.renderHelp());
+      return;
+    }
+
+    final resolvedTheme =
+        theme ?? config?.resolveTheme() ?? ZuraffaTuiTheme.defaultTheme();
     final resolvedKeys = keys ?? KeyBindings.defaults();
 
-    // Enforce the FR-009 non-TTY contract promised by this entry point: refuse
-    // to start on piped/redirected stdout instead of hanging or corrupting
-    // output. The guard is defined in [TtyGuard] and unit-tested there; this
-    // wires it into the actual lifecycle.
-    const TtyGuard().requireTty();
+    // Install the file logger and publish both knobs on the context metadata:
+    // the TUI owns the alternate screen, so diagnostics go to the file and
+    // screens read them through the [ZfaContext] they already carry.
+    TuiLog? log;
+    var resolvedContext = baseContext;
+    if (config != null) {
+      log = TuiLog(filePath: config.logFile, level: config.logLevel);
+      resolvedContext = baseContext.child(
+        metadata: {
+          TuiRuntimeMetadata.config: config,
+          TuiRuntimeMetadata.log: log,
+        },
+      );
+    }
 
-    // Construct a root component that carries theme + keybindings + context
-    // into the tree, then hand control to nocterm's runApp. nocterm owns the
-    // actual terminal I/O.
-    final wrapped = _ZuraffaTuiRoot(
-      child: rootScreen,
-      zfaContext: resolvedContext,
-      theme: resolvedTheme,
-      keys: resolvedKeys,
-    );
-    await nocterm.runApp(wrapped, enableHotReload: false);
+    try {
+      // Enforce the FR-009 non-TTY contract promised by this entry point:
+      // refuse to start on piped/redirected stdout instead of hanging or
+      // corrupting output. The guard is defined in [TtyGuard] and unit-tested
+      // there; this wires it into the actual lifecycle.
+      const TtyGuard().requireTty();
+
+      // Construct a root component that carries theme + keybindings + context
+      // into the tree, then hand control to nocterm's runApp. nocterm owns the
+      // actual terminal I/O.
+      final wrapped = _ZuraffaTuiRoot(
+        child: rootScreen,
+        zfaContext: resolvedContext,
+        theme: resolvedTheme,
+        keys: resolvedKeys,
+      );
+      await nocterm.runApp(wrapped, enableHotReload: false);
+    } finally {
+      log?.close();
+    }
   }
 }
 
