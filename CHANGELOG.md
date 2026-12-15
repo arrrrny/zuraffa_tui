@@ -1,5 +1,12 @@
 ## Unreleased
 
+Periodic refresh ticker (issue #17):
+- Add `Ticker`: a drift-free periodic ticker on an injectable clock, pausable
+  through `enabled` (one catch-up tick on resume) and cancelled by
+  `dispose()`.
+- Add `TickerScope`: shares one `Ticker` across a subtree through
+  `TickerScope.of(context)` and rebuilds dependents on every tick.
+
 App shell and screen router (issue #16):
 - Add `TuiApp`: a route table (`name -> screen builder` for any
   `nocterm.Component`, stateless or stateful), a navigation stack
