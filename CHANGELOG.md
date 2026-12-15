@@ -15,6 +15,24 @@ Periodic refresh ticker (issue #17):
 - Add `TickerScope`: shares one `Ticker` across a subtree through
   `TickerScope.of(context)` and rebuilds dependents on every tick.
 
+Async action runtime (issue #15):
+- Add `CommandState<T>`: sealed `idle | running | success | failure` family
+  with `valueOrNull` / `errorOrNull` / `isRunning` helpers, so a `switch` is
+  exhaustive without an `else`.
+- Add `TuiCommand<T>`: runs an action with a `CancellationToken` and exposes
+  `run()` / `cancel()` / `reset()`, applying a `CommandRunPolicy` (`ignore`
+  drops a re-run while running, `queue` starts it after the current run
+  settles).
+- Add `TuiCommandRegistry` (pending-write tracking via `hasPending` /
+  `canQuit`) and `FlashHost` / `FlashMessage` (transient status line with
+  auto-clear).
+- Add `CommandBuilder<T>`: renders the running state as an indeterminate
+  progress bar and the settled state through the caller's builder, with the
+  live flash above it.
+- `TuiApp(commands:, onExitBlocked:)`: Escape/`q` at the root refuses to quit
+  while a write is pending and calls `onExitBlocked` instead of
+  `onExitAtRoot`.
+
 App shell and screen router (issue #16):
 - Add `TuiApp`: a route table (`name -> screen builder` for any
   `nocterm.Component`, stateless or stateful), a navigation stack

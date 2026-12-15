@@ -4,6 +4,7 @@ library;
 
 import 'package:nocterm/nocterm.dart' as nocterm;
 
+import '../command/command_registry.dart';
 import '../config/tui_config.dart';
 import '../core/component.dart';
 import '../core/stateful_screen.dart';
@@ -80,7 +81,9 @@ class _RouteFrame {
 /// ```
 ///
 /// Escape and `q` are the back keys: they pop the stack, and at the root they
-/// invoke [onExitAtRoot] (nothing by default).
+/// invoke [onExitAtRoot] (nothing by default) — unless a write is in flight in
+/// [commands], in which case the quit is refused and [onExitBlocked] runs
+/// instead (issue #15).
 class TuiApp extends StatefulScreen {
   const TuiApp({
     super.key,
@@ -89,6 +92,8 @@ class TuiApp extends StatefulScreen {
     this.state,
     this.home,
     this.onExitAtRoot,
+    this.commands,
+    this.onExitBlocked,
   });
 
   /// The route table: route name to screen builder.
@@ -109,6 +114,16 @@ class TuiApp extends StatefulScreen {
   /// Invoked by Escape/`q` when the stack cannot pop any further.
   final void Function()? onExitAtRoot;
 
+  /// The pending-command registry (issue #15).
+  ///
+  /// When a write is in flight here, Escape/`q` at the root refuses to quit:
+  /// [onExitAtRoot] is not called and [onExitBlocked] is.
+  final TuiCommandRegistry? commands;
+
+  /// Invoked when a quit was refused because [commands] still has a write in
+  /// flight. Use it to show a flash or an overlay; nothing happens by default.
+  final void Function()? onExitBlocked;
+
   /// Builds the shell with the deep-link route resolved from [config].
   factory TuiApp.fromConfig(
     TuiConfig config, {
@@ -117,6 +132,8 @@ class TuiApp extends StatefulScreen {
     Object? state,
     nocterm.Component? home,
     void Function()? onExitAtRoot,
+    TuiCommandRegistry? commands,
+    void Function()? onExitBlocked,
   }) {
     return TuiApp(
       key: key,
@@ -125,6 +142,8 @@ class TuiApp extends StatefulScreen {
       state: state,
       home: home,
       onExitAtRoot: onExitAtRoot,
+      commands: commands,
+      onExitBlocked: onExitBlocked,
     );
   }
 
@@ -139,6 +158,8 @@ class TuiApp extends StatefulScreen {
     state: state,
     home: home,
     onExitAtRoot: onExitAtRoot,
+    commands: commands,
+    onExitBlocked: onExitBlocked,
   );
 
   @override
@@ -304,6 +325,11 @@ class TuiAppState extends TuiScreenState<TuiApp> {
     if (!isBack) return;
     if (canPop) {
       pop();
+      return;
+    }
+    final commands = component.commands;
+    if (commands != null && commands.hasPending) {
+      component.onExitBlocked?.call();
       return;
     }
     component.onExitAtRoot?.call();
