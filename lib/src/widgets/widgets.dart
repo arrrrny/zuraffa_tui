@@ -41,6 +41,13 @@ export 'package:zuraffa_tui/src/widgets/sidebar_detail.dart' show SidebarDetail;
 // Terminal link / clipboard widget (issue #21).
 export 'package:zuraffa_tui/src/widgets/link_text.dart' show LinkText;
 
+// Operator form inputs (issue #8): text field, form, multiselect, stepper.
+export 'package:zuraffa_tui/src/widgets/text_field.dart' show TuiTextField;
+export 'package:zuraffa_tui/src/widgets/form.dart'
+    show TuiForm, TuiFormField, TuiFormController, TuiFormScope;
+export 'package:zuraffa_tui/src/widgets/multi_select.dart' show MultiSelect;
+export 'package:zuraffa_tui/src/widgets/number_stepper.dart' show NumberStepper;
+
 // Mouse support (issue #20): a hit-test wrapper and display-cell coordinates.
 export 'package:zuraffa_tui/src/input/display_cells.dart'
     show CellPosition, DisplayCells;
