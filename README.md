@@ -68,8 +68,8 @@ four sources, in descending precedence: CLI args > environment > an optional
 JSON/TOML file > defaults.
 
 ```dart
-Future<void> main() async {
-  final config = TuiConfig.load(args: Platform.args);
+Future<void> main(List<String> args) async {
+  final config = TuiConfig.load(args: args);
   if (config.helpRequested) {
     print(config.renderHelp());
     return;

@@ -78,6 +78,23 @@ void main() {
     );
   });
 
+  test('a failed write never throws into the caller', () {
+    // The log path is a directory: every write attempt is a
+    // FileSystemException, which the logger must swallow.
+    final log = TuiLog(filePath: dir.path);
+
+    expect(() => log.info('doomed line'), returnsNormally);
+  });
+
+  test('a failed rotation never throws into the caller', () {
+    final log = TuiLog(filePath: path, maxBytes: 10, maxFiles: 2)
+      ..info('first');
+    // Block the archive slot with a directory so the rotate rename fails.
+    Directory('$path.1').createSync();
+
+    expect(() => log.info('second'), returnsNormally);
+  });
+
   test('a closed logger drops further writes', () {
     final log = TuiLog(filePath: path)..close();
     log.info('after close');

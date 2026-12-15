@@ -102,6 +102,24 @@ refresh-period = "500ms"
       expect(config.refreshPeriod, const Duration(milliseconds: 500));
     });
 
+    test('unescapes TOML escapes in one left-to-right pass', () {
+      // `\\` is a literal backslash; the `n`/`t` after it must stay text,
+      // so a Windows path is not corrupted into a newline or a tab.
+      final file = File('${dir.path}/escapes.toml')
+        ..writeAsStringSync('''
+pool-url = "C:\\\\new"
+log-file = "C:\\\\temp\\\\app.log"
+''');
+
+      final config = TuiConfig.load(
+        environment: const {},
+        configFile: file.path,
+      );
+
+      expect(config.poolUrl, r'C:\new');
+      expect(config.logFile, r'C:\temp\app.log');
+    });
+
     test('--config selects the file', () {
       final file = File('${dir.path}/config.json')
         ..writeAsStringSync('{"theme": "default"}');

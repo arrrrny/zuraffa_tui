@@ -53,11 +53,11 @@ extension TuiContextMetadata on ZfaContext {
 ///   to stdout and returns without starting the TUI.
 ///
 /// ```dart
-/// Future<void> main() async {
+/// Future<void> main(List<String> args) async {
 ///   await ZuraffaTui.run(
 ///     const HelloScreen(),
 ///     context: appContext,
-///     config: TuiConfig.load(args: Platform.args),
+///     config: TuiConfig.load(args: args),
 ///   );
 /// }
 /// ```

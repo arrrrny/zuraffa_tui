@@ -95,15 +95,21 @@ class TuiLog {
   /// Writes [message] at [lineLevel] when it is at or above [level].
   void log(TuiLogLevel lineLevel, Object? message) {
     if (_closed || lineLevel.index < level.index) return;
-    final timestamp = DateTime.now().toUtc().toIso8601String();
-    final line = '$timestamp [${lineLevel.label}] $message\n';
-    final file = File(filePath);
-    file.parent.createSync(recursive: true);
-    if (file.existsSync() &&
-        file.lengthSync() + utf8.encode(line).length > maxBytes) {
-      _rotate(file);
+    try {
+      final timestamp = DateTime.now().toUtc().toIso8601String();
+      final line = '$timestamp [${lineLevel.label}] $message\n';
+      final file = File(filePath);
+      file.parent.createSync(recursive: true);
+      if (file.existsSync() &&
+          file.lengthSync() + utf8.encode(line).length > maxBytes) {
+        _rotate(file);
+      }
+      file.writeAsStringSync(line, mode: FileMode.append, flush: true);
+    } on FileSystemException {
+      // Logging is a diagnostic facility: a failed write (disk full,
+      // read-only home, a rotation race with another instance) must never
+      // take down the TUI it was meant to help debug.
     }
-    file.writeAsStringSync(line, mode: FileMode.append, flush: true);
   }
 
   /// Closes the logger; writes after this are dropped.

@@ -11,8 +11,10 @@
 /// 4. built-in defaults.
 ///
 /// ```dart
-/// final config = TuiConfig.load(args: Platform.args);
-/// if (config.helpRequested) print(config.renderHelp());
+/// void main(List<String> args) {
+///   final config = TuiConfig.load(args: args);
+///   if (config.helpRequested) print(config.renderHelp());
+/// }
 /// ```
 library;
 
@@ -369,11 +371,15 @@ class TuiConfig {
     return value;
   }
 
-  static String _unescapeToml(String value) => value
-      .replaceAll(r'\"', '"')
-      .replaceAll(r'\\', r'\')
-      .replaceAll(r'\n', '\n')
-      .replaceAll(r'\t', '\t');
+  static String _unescapeToml(String value) => value.replaceAllMapped(
+    RegExp(r'\\(["\\nt])'),
+    (match) => switch (match.group(1)!) {
+      '"' => '"',
+      '\\' => '\\',
+      'n' => '\n',
+      _ => '\t',
+    },
+  );
 
   static String _stripComment(String line) {
     var quote = '';
