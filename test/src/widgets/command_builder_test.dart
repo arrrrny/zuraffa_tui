@@ -9,6 +9,73 @@ import 'package:zuraffa_tui/src/widgets/command_builder.dart';
 
 import '../../helpers/tui_harness.dart';
 
+class _CountingFlashHost extends FlashHost {
+  int added = 0;
+  int removed = 0;
+
+  @override
+  void addListener(void Function() listener) {
+    added++;
+    super.addListener(listener);
+  }
+
+  @override
+  void removeListener(void Function() listener) {
+    removed++;
+    super.removeListener(listener);
+  }
+}
+
+class _CountingCommand extends TuiCommand<int> {
+  _CountingCommand() : super(action: (_) async => 1);
+
+  int added = 0;
+  int removed = 0;
+
+  @override
+  void addListener(void Function() listener) {
+    added++;
+    super.addListener(listener);
+  }
+
+  @override
+  void removeListener(void Function() listener) {
+    removed++;
+    super.removeListener(listener);
+  }
+}
+
+/// Mounts [first], then [second] once the test calls the swap callback it
+/// hands to [onReady] — the parent rebuild that drives `didUpdateComponent`.
+class _SwapProbe extends nocterm.StatefulComponent {
+  const _SwapProbe({
+    required this.first,
+    required this.second,
+    required this.onReady,
+  });
+
+  final nocterm.Component first;
+  final nocterm.Component second;
+  final void Function(void Function() swap) onReady;
+
+  @override
+  nocterm.State<_SwapProbe> createState() => _SwapProbeState();
+}
+
+class _SwapProbeState extends nocterm.State<_SwapProbe> {
+  bool _second = false;
+
+  @override
+  void initState() {
+    super.initState();
+    component.onReady(() => setState(() => _second = true));
+  }
+
+  @override
+  nocterm.Component build(nocterm.BuildContext context) =>
+      _second ? component.second : component.first;
+}
+
 nocterm.Component _stateLabel(
   nocterm.BuildContext context,
   CommandState<int> state,
@@ -103,6 +170,44 @@ void main() {
 
       expect(harness.lastFrameText, contains('saved!'));
       expect(harness.lastFrameText, contains('ok 1'));
+    });
+
+    test('didUpdateComponent re-binds to the new command and flash', () async {
+      final harness = TuiHarness(size: const nocterm.Size(40, 6));
+      addTearDown(harness.dispose);
+      final commandA = _CountingCommand();
+      final commandB = _CountingCommand();
+      final flashA = _CountingFlashHost();
+      final flashB = _CountingFlashHost();
+      addTearDown(flashA.dispose);
+      addTearDown(flashB.dispose);
+      late void Function() swap;
+
+      await harness.mount(
+        _SwapProbe(
+          first: CommandBuilder<int>(
+            command: commandA,
+            flash: flashA,
+            builder: _stateLabel,
+          ),
+          second: CommandBuilder<int>(
+            command: commandB,
+            flash: flashB,
+            builder: _stateLabel,
+          ),
+          onReady: (fn) => swap = fn,
+        ),
+      );
+      expect(commandA.added, 1);
+      expect(flashA.added, 1);
+
+      swap();
+      await harness.pumpAndSettle();
+
+      expect(commandA.removed, 1);
+      expect(flashA.removed, 1);
+      expect(commandB.added, 1);
+      expect(flashB.added, 1);
     });
 
     test('unsubscribes from the command when unmounted', () async {

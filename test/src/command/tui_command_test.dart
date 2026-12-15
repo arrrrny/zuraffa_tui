@@ -50,9 +50,11 @@ void main() {
 
     test('supports a void action (the common write shape)', () async {
       var ran = false;
-      final command = TuiCommand<void>(action: (_) async {
-        ran = true;
-      });
+      final command = TuiCommand<void>(
+        action: (_) async {
+          ran = true;
+        },
+      );
       await command.run();
       expect(ran, isTrue);
       expect(command.state, isA<CommandSuccess<void>>());
@@ -171,6 +173,97 @@ void main() {
     });
   });
 
+  group('TuiCommand lifecycle', () {
+    test('dispose from a settle listener completes a queued run', () async {
+      final first = Completer<int>();
+      var calls = 0;
+      final command = TuiCommand<int>(
+        policy: CommandRunPolicy.queue,
+        action: (_) {
+          calls++;
+          return first.future;
+        },
+      );
+      command.addListener(() {
+        if (command.state is CommandSuccess<int>) command.dispose();
+      });
+
+      final running = command.run();
+      final queued = command.run();
+      first.complete(1);
+
+      expect(await running, 1);
+      expect(await queued, isNull);
+      expect(calls, 1);
+      expect(command.state, const CommandSuccess<int>(1));
+    });
+
+    test(
+      'a throwing mapper does not escape run() or stall the queue',
+      () async {
+        final flash = FlashHost();
+        addTearDown(flash.dispose);
+        final completers = [Completer<int>(), Completer<int>()];
+        var calls = 0;
+        final command = TuiCommand<int>(
+          policy: CommandRunPolicy.queue,
+          flash: flash,
+          successMessage: (_) => throw StateError('mapper boom'),
+          action: (_) => completers[calls++].future,
+        );
+
+        final first = command.run();
+        final second = command.run();
+        completers[0].complete(1);
+
+        expect(await first, 1);
+        expect(calls, 2);
+        expect(flash.current, isNull);
+
+        completers[1].complete(2);
+        expect(await second, 2);
+        expect(command.state, const CommandSuccess<int>(2));
+      },
+    );
+
+    test('token is the in-flight token, null once settled', () async {
+      final completer = Completer<int>();
+      final command = TuiCommand<int>(action: (_) => completer.future);
+      final running = command.run();
+      expect(command.token, isNotNull);
+      completer.complete(1);
+      await running;
+      expect(command.token, isNull);
+    });
+
+    test('reset returns a settled command to idle', () async {
+      final command = TuiCommand<int>(action: (_) async => 1);
+      await command.run();
+      expect(command.state, const CommandSuccess<int>(1));
+      command.reset();
+      expect(command.state, isA<CommandIdle<int>>());
+    });
+
+    test('reset is a no-op while running', () async {
+      final completer = Completer<int>();
+      final command = TuiCommand<int>(action: (_) => completer.future);
+      final running = command.run();
+      command.reset();
+      expect(command.state, isA<CommandRunning<int>>());
+      completer.complete(1);
+      await running;
+    });
+
+    test('dispose drops listeners', () async {
+      final command = TuiCommand<int>(action: (_) async => 1);
+      var notifications = 0;
+      command.addListener(() => notifications++);
+      command.dispose();
+      await command.run();
+      expect(notifications, 0);
+    });
+  });
+
   group('TuiCommand registry', () {
     test('registers while running and clears on success', () async {
       final registry = TuiCommandRegistry();
@@ -188,6 +281,50 @@ void main() {
       completer.complete(1);
       await running;
       expect(registry.hasPending, isFalse);
+    });
+
+    test('tracks several commands and clears each as it settles', () async {
+      final registry = TuiCommandRegistry();
+      final first = Completer<int>();
+      final second = Completer<int>();
+      final a = TuiCommand<int>(
+        registry: registry,
+        action: (_) => first.future,
+      );
+      final b = TuiCommand<int>(
+        registry: registry,
+        action: (_) => second.future,
+      );
+
+      final runningA = a.run();
+      final runningB = b.run();
+      expect(registry.pendingCount, 2);
+      expect(registry.canQuit, isFalse);
+
+      first.complete(1);
+      await runningA;
+      expect(registry.pendingCount, 1);
+      expect(registry.canQuit, isFalse);
+
+      second.complete(2);
+      await runningB;
+      expect(registry.canQuit, isTrue);
+      expect(registry.pending, isEmpty);
+    });
+
+    test('dispose while running unregisters the command', () async {
+      final registry = TuiCommandRegistry();
+      final completer = Completer<int>();
+      final command = TuiCommand<int>(
+        registry: registry,
+        action: (_) => completer.future,
+      );
+      final running = command.run();
+      expect(registry.hasPending, isTrue);
+      command.dispose();
+      expect(registry.hasPending, isFalse);
+      completer.complete(1);
+      await running;
     });
 
     test('clears on failure and on cancel', () async {

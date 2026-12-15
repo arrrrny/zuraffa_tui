@@ -132,9 +132,14 @@ class TuiCommand<T> {
   }
 
   /// Releases the command: cancels the in-flight run and drops listeners.
+  ///
+  /// A queued re-run whose future has not settled yet completes with `null`,
+  /// so disposing from a settle listener never leaves a caller awaiting a
+  /// future that can no longer be driven.
   void dispose() {
     if (_disposed) return;
     cancel();
+    _discardQueue();
     _disposed = true;
     _listeners.clear();
   }
@@ -165,31 +170,57 @@ class TuiCommand<T> {
     }
 
     _registry?.unregister(this);
-    if (succeeded) {
-      final result = value as T;
-      _setState(CommandSuccess<T>(result));
-      final mapper = _successMessage;
-      if (mapper != null) {
-        _flash?.show(FlashMessage(mapper(result), kind: FlashKind.success));
+    _token = null;
+    try {
+      if (succeeded) {
+        final result = value as T;
+        _setState(CommandSuccess<T>(result));
+        _flashFor(() => _successMessage?.call(result), FlashKind.success);
+      } else {
+        _setState(CommandFailure<T>(error!, stackTrace));
+        _flashFor(() => _failureMessage?.call(error!), FlashKind.failure);
       }
-    } else {
-      _setState(CommandFailure<T>(error!, stackTrace));
-      final mapper = _failureMessage;
-      if (mapper != null) {
-        _flash?.show(FlashMessage(mapper(error), kind: FlashKind.failure));
-      }
+    } finally {
+      _drainQueue();
     }
-    _drainQueue();
     return succeeded ? value : null;
   }
 
   bool _isStale(int generation, CancellationToken token) =>
       _disposed || generation != _generation || token.isCancelled;
 
+  /// Feeds the flash host through a caller-supplied mapper.
+  ///
+  /// The mapper is caller code: an error thrown there must not escape
+  /// [run] (whose contract is the action's value) nor stall the queue, so the
+  /// flash is simply dropped.
+  void _flashFor(String? Function() text, FlashKind kind) {
+    final flash = _flash;
+    if (flash == null) return;
+    try {
+      final message = text();
+      if (message != null) flash.show(FlashMessage(message, kind: kind));
+    } catch (_) {
+      // A throwing mapper only loses its flash.
+    }
+  }
+
   void _drainQueue() {
-    if (_queue.isEmpty || _disposed) return;
+    if (_disposed) {
+      _discardQueue();
+      return;
+    }
+    if (_queue.isEmpty) return;
     final next = _queue.removeAt(0);
     next.completer.complete(_start());
+  }
+
+  /// Completes every queued re-run with `null` and empties the queue.
+  void _discardQueue() {
+    for (final queued in _queue) {
+      if (!queued.completer.isCompleted) queued.completer.complete(null);
+    }
+    _queue.clear();
   }
 
   void _setState(CommandState<T> next) {

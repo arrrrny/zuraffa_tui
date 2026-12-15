@@ -86,8 +86,9 @@ class FlashHost {
     _notify();
   }
 
-  /// Clears the current message.
+  /// Clears the current message. A no-op after [dispose].
   void clear() {
+    if (_disposed) return;
     _timer?.cancel();
     _timer = null;
     if (_current == null) return;

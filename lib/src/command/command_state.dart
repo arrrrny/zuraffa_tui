@@ -35,10 +35,10 @@ final class CommandIdle<T> extends CommandState<T> {
   const CommandIdle();
 
   @override
-  bool operator ==(Object other) => other is CommandIdle<T>;
+  bool operator ==(Object other) => other is CommandIdle;
 
   @override
-  int get hashCode => (CommandIdle<T>).hashCode;
+  int get hashCode => (CommandIdle).hashCode;
 
   @override
   String toString() => 'CommandIdle<$T>()';
@@ -52,10 +52,10 @@ final class CommandRunning<T> extends CommandState<T> {
   bool get isRunning => true;
 
   @override
-  bool operator ==(Object other) => other is CommandRunning<T>;
+  bool operator ==(Object other) => other is CommandRunning;
 
   @override
-  int get hashCode => (CommandRunning<T>).hashCode;
+  int get hashCode => (CommandRunning).hashCode;
 
   @override
   String toString() => 'CommandRunning<$T>()';
@@ -71,12 +71,14 @@ final class CommandSuccess<T> extends CommandState<T> {
   @override
   T? get valueOrNull => value;
 
+  /// Compares by value, across type arguments: equality is symmetric, so
+  /// `CommandSuccess<int>(1) == CommandSuccess<num>(1)` in both directions.
   @override
   bool operator ==(Object other) =>
-      other is CommandSuccess<T> && other.value == value;
+      other is CommandSuccess && other.value == value;
 
   @override
-  int get hashCode => Object.hash(CommandSuccess<T>, value);
+  int get hashCode => Object.hash(CommandSuccess, value);
 
   @override
   String toString() => 'CommandSuccess<$T>($value)';
@@ -95,12 +97,17 @@ final class CommandFailure<T> extends CommandState<T> {
   @override
   Object? get errorOrNull => error;
 
+  /// Compares by error and stack trace, across type arguments: two failures
+  /// with the same error but different traces are distinct states, so
+  /// `_setState` still notifies.
   @override
   bool operator ==(Object other) =>
-      other is CommandFailure<T> && other.error == error;
+      other is CommandFailure &&
+      other.error == error &&
+      other.stackTrace == stackTrace;
 
   @override
-  int get hashCode => Object.hash(CommandFailure<T>, error);
+  int get hashCode => Object.hash(CommandFailure, error, stackTrace);
 
   @override
   String toString() => 'CommandFailure<$T>($error)';

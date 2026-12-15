@@ -33,6 +33,37 @@ void main() {
       expect(CommandFailure<int>('a'), isNot(CommandFailure<int>('b')));
     });
 
+    test('equality is symmetric across type arguments', () {
+      expect(
+        const CommandSuccess<int>(1) == const CommandSuccess<num>(1),
+        isTrue,
+      );
+      expect(
+        const CommandSuccess<num>(1) == const CommandSuccess<int>(1),
+        isTrue,
+      );
+      expect(CommandFailure<int>('a') == CommandFailure<num>('a'), isTrue);
+      expect(const CommandIdle<int>() == const CommandIdle<num>(), isTrue);
+      expect(
+        const CommandRunning<int>() == const CommandRunning<num>(),
+        isTrue,
+      );
+    });
+
+    test('failure distinguishes stack traces', () {
+      final traceA = StackTrace.current;
+      final traceB = StackTrace.fromString('other');
+      expect(
+        CommandFailure<int>('a', traceA),
+        isNot(CommandFailure<int>('a', traceB)),
+      );
+      expect(
+        CommandFailure<int>('a', traceA),
+        CommandFailure<int>('a', traceA),
+      );
+      expect(CommandFailure<int>('a'), isNot(CommandFailure<int>('a', traceA)));
+    });
+
     test('helpers read the payload without a cast', () {
       expect(const CommandIdle<int>().valueOrNull, isNull);
       expect(const CommandRunning<int>().valueOrNull, isNull);

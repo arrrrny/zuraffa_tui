@@ -4,6 +4,7 @@ import 'package:nocterm/nocterm.dart' as nocterm;
 import 'package:test/test.dart';
 import 'package:zuraffa_tui/src/command/command_registry.dart';
 import 'package:zuraffa_tui/src/command/tui_command.dart';
+import 'package:zuraffa_tui/src/config/tui_config.dart';
 import 'package:zuraffa_tui/src/core/component.dart';
 import 'package:zuraffa_tui/src/routing/tui_app.dart';
 
@@ -72,6 +73,37 @@ void main() {
       await harness.press('escape');
       expect(exits, 1);
       expect(blocked, 1);
+    });
+
+    test('fromConfig forwards commands and onExitBlocked', () async {
+      final harness = TuiHarness(size: const nocterm.Size(40, 8));
+      addTearDown(harness.dispose);
+      final registry = TuiCommandRegistry();
+      final completer = Completer<int>();
+      final command = TuiCommand<int>(
+        registry: registry,
+        action: (_) => completer.future,
+      );
+      var exits = 0;
+      var blocked = 0;
+      final config = TuiConfig.load(args: const [], environment: const {});
+
+      await harness.mount(
+        TuiApp.fromConfig(
+          config,
+          commands: registry,
+          onExitAtRoot: () => exits++,
+          onExitBlocked: () => blocked++,
+        ),
+      );
+      final running = command.run();
+
+      await harness.type('q');
+      expect(exits, 0);
+      expect(blocked, 1);
+
+      completer.complete(1);
+      await running;
     });
 
     test('a pending write does not block popping back to the root', () async {

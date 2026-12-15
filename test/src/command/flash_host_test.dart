@@ -67,5 +67,18 @@ void main() {
         expect(async.pendingTimers, isEmpty);
       });
     });
+
+    test('clear after dispose is a no-op', () {
+      final host = FlashHost();
+      var notifications = 0;
+      host.addListener(() => notifications++);
+      host.show(const FlashMessage('sticky', duration: Duration.zero));
+      notifications = 0;
+
+      host.dispose();
+      host.clear();
+
+      expect(notifications, 0);
+    });
   });
 }
