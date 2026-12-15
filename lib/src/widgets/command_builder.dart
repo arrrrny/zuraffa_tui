@@ -11,7 +11,7 @@ import '../command/tui_command.dart';
 ///
 /// While the command runs it shows an indeterminate progress bar (or the
 /// caller's [running] widget); once settled it shows the flash message from
-/// the command's [FlashHost] (when one is supplied and live) above
+/// the command's [FlashNotifier] (when one is supplied and live) above
 /// [builder]'s content for the settled state:
 ///
 /// ```dart
@@ -53,7 +53,7 @@ class CommandBuilder<T> extends nocterm.StatefulComponent {
 
   /// The flash host whose current message is rendered above the settled
   /// state. The command feeds it; this widget only displays it.
-  final FlashHost? flash;
+  final FlashNotifier? flash;
 
   @override
   nocterm.State<CommandBuilder<T>> createState() => _CommandBuilderState<T>();
