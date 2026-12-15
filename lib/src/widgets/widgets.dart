@@ -37,9 +37,15 @@ export 'package:zuraffa_tui/src/widgets/grid_view.dart' show GridView;
 export 'package:zuraffa_tui/src/widgets/selectable_list.dart'
     show SelectableList;
 export 'package:zuraffa_tui/src/widgets/sidebar_detail.dart' show SidebarDetail;
+export 'package:zuraffa_tui/src/widgets/split_pane.dart'
+    show SplitPane, SplitPaneFocus, SplitPaneSizing;
 
 // Terminal link / clipboard widget (issue #21).
 export 'package:zuraffa_tui/src/widgets/link_text.dart' show LinkText;
+
+// Dependency / family tree navigation (issue #14).
+export 'package:zuraffa_tui/src/widgets/tree_view.dart'
+    show TreeStatus, TreeView;
 
 // Mouse support (issue #20): a hit-test wrapper and display-cell coordinates.
 export 'package:zuraffa_tui/src/input/display_cells.dart'

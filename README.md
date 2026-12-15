@@ -145,7 +145,7 @@ await ZuraffaTui.run(app);
 | Runtime | Boot a TUI and restore the terminal on every exit path | `ZuraffaTui.run`, `TuiEntry` |
 | App shell | Route table, navigation stack, shared session state, overlay host | `TuiApp`, `TuiSessionScope` |
 | Key map | Layered scopes, prefix sequences, digit slots, live hints | `KeyMap`, `KeyScope`, `KeyBindings` |
-| Widgets | Table, selectable list, sidebar/detail split, progress, scroll, grid, links | `Table`, `SelectableList`, `SidebarDetail`, `Progress`, `Scrollable`, `GridView`, `LinkText` |
+| Widgets | Table, selectable list, sidebar/detail split, resizable split pane, progress, scroll, grid, links | `Table`, `SelectableList`, `SidebarDetail`, `SplitPane`, `Progress`, `Scrollable`, `GridView`, `LinkText` |
 | Theme | Semantic colors, emphasis and spacing tokens | `ZuraffaTuiTheme` |
 | Logging | File-backed diagnostics that never touch the screen | `TuiLog` |
 | Module | Compose the runtime as a v8 `ZfaModule` | `TuiModule` |
@@ -164,7 +164,11 @@ Each piece of the console maps to one surface:
 
 - **Master-detail** — `SidebarDetail` splits a `Table` of fake tasks from the
   detail pane; the selected row is marked by the caller, and
-  `Table.onRowClick` keeps mouse selection in sync.
+  `Table.onRowClick` keeps mouse selection in sync. `SplitPane` is the
+  resizable version: the separator is focusable (`Tab`), arrow keys resize
+  within per-pane min/max bounds, `c` collapses the sidebar to a one-line
+  summary and restores its width on expand, and it works horizontally or
+  vertically with fixed or percentage sizing.
 - **Action menu overlay** — `a` pushes `KeyScope.overlay('actions')` and calls
   `TuiAppState.showOverlay` (reached through `TuiSessionScope.of(context)`),
   so the menu floats above the console and its bindings take precedence.
