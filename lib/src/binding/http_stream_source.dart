@@ -234,6 +234,9 @@ class HttpStreamSource<T> extends Stream<T> {
     onCancel: _onCancel,
   );
 
+  // Cancelled in `_onCancel` through a local (the field is nulled first so a
+  // concurrent close cannot cancel it twice); the lint cannot follow that.
+  // ignore: cancel_subscriptions
   StreamSubscription<Object?>? _bodySubscription;
   HttpStreamResponse? _response;
   Timer? _retryTimer;

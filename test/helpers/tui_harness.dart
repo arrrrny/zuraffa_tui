@@ -42,6 +42,9 @@ class FakeClock {
 ///   override discards it and forwards the fake clock instead, which is what
 ///   tickers and animations consume.
 class _HarnessBinding extends NoctermTestBinding {
+  // `size` is also stored (mutably, for resize), so it cannot be a super
+  // parameter: a super parameter is not readable in the initializer list.
+  // ignore: use_super_parameters
   _HarnessBinding({required Size size, required this.clock})
     : _size = size,
       super(size: size);

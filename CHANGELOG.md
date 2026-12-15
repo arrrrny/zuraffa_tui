@@ -1,3 +1,10 @@
+## 8.0.0-dev.40
+
+- v8 lockstep: package version `8.0.0-dev.40`, `zuraffa_core: ^8.0.0-dev.40`.
+- CI governance: strict `analysis_options.yaml`, `dart_test.yaml`
+  (`concurrency: 2`), the `api.txt` public-API golden, and the
+  `zuraffa_mutation_gate` 100% mutation gate.
+
 ## Unreleased
 
 Footer widgets (issue #9):

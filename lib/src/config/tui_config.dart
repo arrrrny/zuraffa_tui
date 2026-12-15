@@ -427,8 +427,9 @@ class TuiConfig {
     for (var index = 0; index < line.length; index++) {
       final char = line[index];
       if (quote.isNotEmpty) {
-        if (char == quote && (index == 0 || line[index - 1] != r'\'))
+        if (char == quote && (index == 0 || line[index - 1] != r'\')) {
           quote = '';
+        }
       } else if (char == '"' || char == "'") {
         quote = char;
       } else if (char == '#') {

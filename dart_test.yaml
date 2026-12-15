@@ -1,0 +1,4 @@
+# Cap test concurrency: this package is developed on hosts that also run the
+# forklift pool, and one un-capped suite has starved them before
+# (arrrrny/forklift#176).
+concurrency: 2

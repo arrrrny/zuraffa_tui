@@ -1,0 +1,24 @@
+include: package:lints/recommended.yaml
+
+analyzer:
+  language:
+    strict-casts: true
+    strict-inference: true
+    strict-raw-types: true
+  errors:
+    unused_import: error
+    unused_local_variable: error
+    dead_code: error
+
+linter:
+  rules:
+    prefer_final_locals: true
+    unnecessary_this: true
+    avoid_print: true
+    prefer_single_quotes: true
+    unawaited_futures: true
+    cancel_subscriptions: true
+    close_sinks: true
+    # The lint's only fix is an initializing formal (`this._field`), which is a
+    # compile error for a named parameter; the public parameter names are API.
+    prefer_initializing_formals: false

@@ -22,7 +22,7 @@ void main() {
 
       binding.start();
       // Give the stream subscription a turn to pump events.
-      await Future.delayed(Duration.zero);
+      await Future<void>.delayed(Duration.zero);
 
       expect(events, ['a', 'b', 'c']);
       expect(binding.value, 'c');
@@ -49,18 +49,18 @@ void main() {
         );
 
         binding.start();
-        await Future.delayed(Duration.zero);
+        await Future<void>.delayed(Duration.zero);
 
         // First: success.
         controller.add('first');
-        await Future.delayed(Duration.zero);
+        await Future<void>.delayed(Duration.zero);
         expect(binding.value, 'first');
         expect(binding.state.hasFailure, isFalse);
 
         // Inject an unwrapped AppFailure (the v8 port error contract) — the
         // binding observes it while retaining the last successful value.
         controller.addError(AppFailure.unexpected(message: 'boom'));
-        await Future.delayed(Duration.zero);
+        await Future<void>.delayed(Duration.zero);
         expect(binding.state.hasFailure, isTrue);
         expect(
           binding.value,
@@ -99,11 +99,11 @@ void main() {
 
       await binding.mount();
       controller.add('first');
-      await Future.delayed(Duration.zero);
+      await Future<void>.delayed(Duration.zero);
       expect(binding.value, 'first');
 
       controller.addError(AppFailure.unexpected(message: 'boom'));
-      await Future.delayed(Duration.zero);
+      await Future<void>.delayed(Duration.zero);
 
       expect(binding.state.hasFailure, isTrue);
       expect(binding.value, 'first');
@@ -131,11 +131,11 @@ void main() {
       );
 
       binding.start();
-      await Future.delayed(Duration.zero);
+      await Future<void>.delayed(Duration.zero);
       expect(subscribed, isTrue);
 
       binding.dispose();
-      await Future.delayed(Duration.zero);
+      await Future<void>.delayed(Duration.zero);
 
       expect(
         cancelled,
@@ -237,7 +237,7 @@ void main() {
 
       binding.start();
       // start() is synchronous; let the fired refresh complete.
-      await Future.delayed(const Duration(milliseconds: 10));
+      await Future<void>.delayed(const Duration(milliseconds: 10));
 
       expect(events, [7]);
       expect(binding.value, 7);
@@ -256,7 +256,7 @@ void main() {
 
       binding.start();
       binding.start();
-      await Future.delayed(const Duration(milliseconds: 10));
+      await Future<void>.delayed(const Duration(milliseconds: 10));
 
       expect(calls, 1, reason: 'second start() must be a no-op');
     });
@@ -294,7 +294,7 @@ void main() {
       await binding.mount();
       controller.add(1);
       controller.add(2);
-      await Future.delayed(Duration.zero);
+      await Future<void>.delayed(Duration.zero);
 
       expect(events, [1, 2]);
       expect(binding.value, 2);

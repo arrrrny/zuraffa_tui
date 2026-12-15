@@ -9,6 +9,12 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+# Least privilege: the gate only reads the repository. No job needs a write
+# scope, so none is granted (a workflow without a top-level block inherits the
+# repository default, which may be read/write).
+permissions:
+  contents: read
+
 jobs:
   test:
     strategy:
@@ -17,13 +23,39 @@ jobs:
         os: [ubuntu-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: dart-lang/setup-dart@v1
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
         with:
           sdk: stable
       - name: dart pub get
         run: dart pub get
       - name: dart analyze
         run: dart analyze --fatal-infos
+      - name: api.txt golden is current
+        run: dart run api_summary --check
       - name: dart test
-        run: dart test
+        # The fleet-wide concurrency cap: this package is developed on hosts
+        # that also run the forklift pool (arrrrny/forklift#176).
+        run: dart test -j 2
+
+  # 100% mutation gate over `mutation-scope.xml`, on the shared
+  # `zuraffa_mutation_gate` engine. The scope grows one verified file at a
+  # time; shard it (see zuraffa_core's ci.yaml) once a single sweep no longer
+  # fits one runner's budget.
+  mutation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
+        with:
+          sdk: stable
+      - name: dart pub get
+        run: dart pub get
+      - name: Mutation sweep
+        run: dart run mutation_test -f all -o mutation-out mutation-scope.xml
+      - name: 100% mutation gate
+        # Even a red sweep still writes its report: grade it, so a survivor is
+        # named instead of hidden behind mutation_test's exit code.
+        if: always()
+        run: bash scripts/mutation_gate.sh --report mutation-out/mutation-test.xunit.xml --require-report
