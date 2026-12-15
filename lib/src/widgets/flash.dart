@@ -187,6 +187,14 @@ class FlashController extends nocterm.ChangeNotifier {
 /// [nocterm.Focusable]; it handles no other key, never wraps the tree in a
 /// blocking scope and never changes another widget's focus, so the app keeps
 /// receiving every key it received before.
+///
+/// **Escape is order-dependent.** nocterm dispatches a key depth-first in tree
+/// order, so the first focusable that handles it wins. The host claims
+/// `Escape` only while it is reached before another focusable: placed
+/// *before* the body (as the tests do) it dismisses the flash early, but in the
+/// layout above (`Expanded(body)` first) a focused widget in the body consumes
+/// `Escape` first and the flash never sees it. Put the host ahead of the body
+/// when early dismissal matters; the timeout still dismisses it either way.
 class FlashHost extends nocterm.StatefulComponent {
   const FlashHost({
     super.key,
@@ -288,6 +296,8 @@ class _FlashHostState extends nocterm.State<FlashHost>
       child: nocterm.Text(
         text,
         style: _textStyle(message.severity.color(theme)),
+        maxLines: 1,
+        overflow: nocterm.TextOverflow.ellipsis,
       ),
     );
   }
@@ -295,13 +305,13 @@ class _FlashHostState extends nocterm.State<FlashHost>
 
 /// Paints a theme token as a nocterm text style.
 ///
-/// The token's foreground hex becomes the text color (dropped when the token
-/// carries none, e.g. after [ZuraffaTuiTheme.degrade] without color) and its
-/// emphasis flags become the matching text attributes.
+/// The token's foreground and background hex become the text colors (each
+/// dropped when the token carries none, e.g. after [ZuraffaTuiTheme.degrade]
+/// without color) and its emphasis flags become the matching text attributes.
 nocterm.TextStyle _textStyle(TuiColor token) {
-  final rgb = _parseHex(token.fg);
   return nocterm.TextStyle(
-    color: rgb == null ? null : nocterm.Color(rgb),
+    color: _colorOf(token.fg),
+    backgroundColor: _colorOf(token.bg),
     fontWeight: token.bold
         ? nocterm.FontWeight.bold
         : token.dim
@@ -312,13 +322,8 @@ nocterm.TextStyle _textStyle(TuiColor token) {
   );
 }
 
-/// Parses `#rrggbb` / `#rgb` into a packed RGB int, or `null` when invalid.
-int? _parseHex(String value) {
-  var hex = value.trim();
-  if (hex.startsWith('#')) hex = hex.substring(1);
-  if (hex.length == 3) {
-    hex = hex.split('').map((char) => '$char$char').join();
-  }
-  if (hex.length != 6) return null;
-  return int.tryParse(hex, radix: 16);
+/// A hex color as a nocterm color, or `null` when empty or invalid.
+nocterm.Color? _colorOf(String hex) {
+  final rgb = TuiColor.rgbOf(hex);
+  return rgb == null ? null : nocterm.Color(rgb);
 }

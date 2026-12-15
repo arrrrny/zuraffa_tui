@@ -111,6 +111,71 @@ void main() {
         throwsArgumentError,
       );
     });
+
+    test('clear empties the queue and resets the clock', () {
+      final controller = FlashController();
+      addTearDown(controller.dispose);
+      controller.show('a');
+      controller.show('b');
+      controller.advance(const Duration(seconds: 1));
+
+      controller.clear();
+      expect(controller.current, isNull);
+      expect(controller.pendingCount, 0);
+      expect(controller.isVisible, isFalse);
+      expect(controller.elapsed, Duration.zero);
+    });
+
+    test('clear on an empty controller is a no-op', () {
+      final controller = FlashController();
+      addTearDown(controller.dispose);
+      var notifications = 0;
+      controller.addListener(() => notifications++);
+
+      controller.clear();
+      expect(notifications, 0);
+    });
+
+    test('elapsed tracks the displayed message clock', () {
+      final controller = FlashController(timeout: const Duration(seconds: 5));
+      addTearDown(controller.dispose);
+      controller.show('hello');
+      expect(controller.elapsed, Duration.zero);
+
+      controller.advance(const Duration(seconds: 2));
+      expect(controller.elapsed, const Duration(seconds: 2));
+
+      controller.dismiss();
+      expect(controller.elapsed, Duration.zero);
+    });
+
+    test('advance ignores a non-positive delta', () {
+      final controller = FlashController(timeout: const Duration(seconds: 1));
+      addTearDown(controller.dispose);
+      controller.show('hello');
+
+      expect(controller.advance(Duration.zero), isFalse);
+      expect(controller.advance(const Duration(seconds: -1)), isFalse);
+      expect(controller.elapsed, Duration.zero);
+      expect(controller.current!.message, 'hello');
+    });
+
+    test('FlashMessage compares by message and severity', () {
+      const info = FlashMessage('hello');
+      const same = FlashMessage('hello');
+      const error = FlashMessage('hello', severity: FlashSeverity.error);
+
+      expect(info, same);
+      expect(info.hashCode, same.hashCode);
+      expect(info, isNot(error));
+      expect(
+        const FlashMessage('other'),
+        isNot(info),
+        reason: 'the text is part of the identity',
+      );
+      expect(info.toString(), 'FlashMessage(info: hello)');
+      expect(error.toString(), 'FlashMessage(error: hello)');
+    });
   });
 
   group('FlashHost', () {
@@ -217,6 +282,65 @@ void main() {
         isNull,
         reason: 'NO_COLOR drops the color but keeps the glyph',
       );
+    });
+
+    test('a long message stays on one line with an ellipsis', () async {
+      final harness = TuiHarness(size: const nocterm.Size(30, 6));
+      addTearDown(harness.dispose);
+      final controller = FlashController(timeout: const Duration(minutes: 1));
+      addTearDown(controller.dispose);
+
+      await harness.mount(
+        FlashHost(controller: controller, capabilities: _colorCaps),
+      );
+      controller.show(
+        'a very long message that certainly exceeds thirty columns of width',
+      );
+      await harness.pump();
+
+      final lines = harness.lastFrameText.split('\n');
+      expect(lines, hasLength(1), reason: 'the flash is a one-line contract');
+      expect(lines.single, endsWith('...'));
+    });
+
+    test('the status token background is painted too', () async {
+      final harness = TuiHarness(size: const nocterm.Size(40, 4));
+      addTearDown(harness.dispose);
+      final controller = FlashController(timeout: const Duration(minutes: 1));
+      addTearDown(controller.dispose);
+      final theme = ZuraffaTuiTheme.defaultTheme();
+      final token = theme.status.error;
+
+      await harness.mount(
+        FlashHost(
+          controller: controller,
+          theme: theme,
+          capabilities: _colorCaps,
+        ),
+      );
+      controller.show('boom', severity: FlashSeverity.error);
+      await harness.pump();
+
+      expect(
+        harness.lastFrameCells[0][0].style.backgroundColor,
+        nocterm.Color(int.parse(token.bg.replaceFirst('#', ''), radix: 16)),
+        reason: 'the token background is part of the style',
+      );
+    });
+
+    test('NO_COLOR drops the background along with the foreground', () async {
+      final harness = TuiHarness(size: const nocterm.Size(40, 4));
+      addTearDown(harness.dispose);
+      final controller = FlashController(timeout: const Duration(minutes: 1));
+      addTearDown(controller.dispose);
+
+      await harness.mount(
+        FlashHost(controller: controller, capabilities: _noColorCaps),
+      );
+      controller.show('still readable', severity: FlashSeverity.error);
+      await harness.pump();
+
+      expect(harness.lastFrameCells[0][0].style.backgroundColor, isNull);
     });
 
     test('ASCII capabilities replace the glyphs', () async {
