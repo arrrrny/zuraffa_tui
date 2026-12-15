@@ -160,7 +160,7 @@ void main() {
       'piped stdout refuses to start: non-zero exit and an actionable message',
       () async {
         final code = await entry().run(const _TestScreen());
-        expect(code, isNot(TuiExitCode.ok));
+        expect(code, TuiExitCode.notTty);
         expect(output.err.toString(), contains('interactive terminal'));
         expect(output.err.toString(), contains('--help'));
         expect(runs, 0, reason: 'the TUI must never boot on a piped stdout');
@@ -196,8 +196,22 @@ void main() {
       },
     );
 
-    test('config wires context, theme and keys into the runner', () async {
-      final context = ZfaContext.root();
+    test(
+      'a runner that throws synchronously restores the terminal and exits '
+      'non-zero',
+      () async {
+        final code = await entry(
+          runner: (screen, {context, theme, keys}) {
+            throw StateError('sync boom');
+          },
+        ).run(const _TestScreen());
+        expect(code, TuiExitCode.failure);
+        expect(terminal.restoreCalls, 1);
+        expect(output.err.toString(), contains('sync boom'));
+      },
+    );
+
+    test('config wires context, theme and keys into the runner', () async {      final context = ZfaContext.root();
       final theme = ZuraffaTuiTheme.defaultTheme();
       final keys = KeyBindings.defaults();
       ZfaContext? seenContext;
@@ -266,6 +280,44 @@ void main() {
       expect(terminal.restoreCalls, 1);
       expect(output.err.toString(), contains('did not settle'));
     });
+
+    test(
+      'a session that errors after the shutdown timeout is reported, not '
+      'unhandled',
+      () async {
+        final never = Completer<void>();
+        final result = entry(
+          config: const TuiEntryConfig(
+            shutdownTimeout: Duration(milliseconds: 20),
+          ),
+          runner: (screen, {context, theme, keys}) => never.future,
+        ).run(const _TestScreen());
+        await pumpEventQueue();
+        signals.intController.add(ProcessSignal.sigint);
+        expect(await result, TuiExitCode.ok);
+        never.completeError(StateError('late boom'));
+        await pumpEventQueue();
+        expect(
+          output.err.toString(),
+          contains('late boom'),
+          reason: 'the abandoned session error must be reported',
+        );
+      },
+    );
+
+    test(
+      'a tracked write that fails before finalize is reported, not unhandled',
+      () async {
+        final entryWithWrite = entry();
+        entryWithWrite.trackWrite(
+          Future<void>.error(StateError('write boom')),
+        );
+        await pumpEventQueue();
+        final code = await entryWithWrite.run(const _TestScreen());
+        expect(code, TuiExitCode.ok);
+        expect(output.err.toString(), contains('write boom'));
+      },
+    );
 
     test(
       'a tracked pending write settles before the terminal is restored',

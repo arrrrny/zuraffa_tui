@@ -257,23 +257,35 @@ class TuiEntry {
       });
       return;
     }
-    _pendingWrites.add(write);
+    // Listen immediately: a write that fails before finalize would otherwise
+    // be an unhandled async error with no listener attached until shutdown.
+    _pendingWrites.add(
+      write.catchError((Object error) {
+        _report('${config.appName}: a pending write failed: $error');
+      }),
+    );
   }
 
   Future<int> _runSession(Screen screen) async {
-    final session = _runner(
-      screen,
-      context: config.context,
-      theme: config.theme,
-      keys: config.keys,
+    // Future.sync turns a synchronous runner throw into a failed future, so
+    // it takes the same catch path as an async error (exit code 70).
+    final session = Future.sync(
+      () => _runner(
+        screen,
+        context: config.context,
+        theme: config.theme,
+        keys: config.keys,
+      ),
     );
 
     // The deadline only exists once a shutdown is requested: a long-running
     // session with no signal must never be cut short.
     final deadline = Completer<bool>();
+    Timer? deadlineTimer;
     unawaited(
       _shutdownRequested.future.then((_) {
-        Future<void>.delayed(config.shutdownTimeout, () {
+        if (deadline.isCompleted) return;
+        deadlineTimer = Timer(config.shutdownTimeout, () {
           if (!deadline.isCompleted) deadline.complete(true);
         });
       }),
@@ -285,6 +297,19 @@ class TuiEntry {
         deadline.future,
       ]);
       if (timedOut) {
+        // The race is over but the session is still running: keep a listener
+        // so a later error is reported instead of becoming unhandled.
+        unawaited(
+          session.then(
+            (_) {},
+            onError: (Object error, StackTrace _) {
+              _report(
+                '${config.appName}: the TUI ended with an error after the '
+                'shutdown timeout: $error',
+              );
+            },
+          ),
+        );
         _report(
           '${config.appName}: the TUI did not settle within '
           '${_describe(config.shutdownTimeout)} of the shutdown request; '
@@ -305,6 +330,10 @@ class TuiEntry {
       _report('${config.appName}: uncaught error: $error');
       _report(stackTrace.toString());
       return TuiExitCode.failure;
+    } finally {
+      // A pending deadline Timer would keep the isolate alive after `run`
+      // returns; cancel it once the race is decided.
+      deadlineTimer?.cancel();
     }
   }
 
@@ -343,12 +372,12 @@ class TuiEntry {
       await _settlePendingWrites();
     } finally {
       try {
-        await _terminal.flush();
+        await _terminal.flush().timeout(config.writeTimeout);
       } catch (error) {
         _report('${config.appName}: the final frame flush failed: $error');
       }
       try {
-        await _terminal.restore();
+        await _terminal.restore().timeout(config.writeTimeout);
       } catch (error) {
         _report('${config.appName}: the terminal restore failed: $error');
       }
