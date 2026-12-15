@@ -72,10 +72,16 @@ export 'package:zuraffa_tui/src/widgets/tab_view.dart' show TabPage, TabView;
 // Terminal link / clipboard widget (issue #21).
 export 'package:zuraffa_tui/src/widgets/link_text.dart' show LinkText;
 
+// Operator form inputs (issue #8): text field, form, multiselect, stepper.
+export 'package:zuraffa_tui/src/widgets/text_field.dart' show TuiTextField;
+export 'package:zuraffa_tui/src/widgets/form.dart'
+    show TuiForm, TuiFormField, TuiFormController, TuiFormScope;
+export 'package:zuraffa_tui/src/widgets/multi_select.dart' show MultiSelect;
+export 'package:zuraffa_tui/src/widgets/number_stepper.dart' show NumberStepper;
+
 // Transient flash messages (issue #11).
 export 'package:zuraffa_tui/src/widgets/flash.dart'
     show FlashController, FlashHost, FlashMessage, FlashSeverity;
-
 // Dependency / family tree navigation (issue #14).
 export 'package:zuraffa_tui/src/widgets/tree_view.dart'
     show TreeStatus, TreeView;
