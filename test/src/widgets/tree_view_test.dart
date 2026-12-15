@@ -240,5 +240,142 @@ void main() {
         isTrue,
       );
     });
+
+    test('renders a cyclic graph without overflowing the stack', () async {
+      const a = _Node('a');
+      const b = _Node('b');
+      final graph = <_Node, List<_Node>>{
+        a: const [b],
+        b: const [a],
+      };
+      final tester = await _pump(
+        TreeView<_Node>(
+          roots: const [a],
+          labelOf: (node) => node.label,
+          childrenOf: (node) => graph[node] ?? const [],
+          initiallyExpanded: {a, b},
+        ),
+      );
+
+      final text = tester.terminalState.getText();
+      expect(text, contains('▾ a'));
+      expect(text, contains('▾ b'));
+    });
+
+    test('a failed lazy load retries on the next expand', () async {
+      const root = _Node('root');
+      const child = _Node('child');
+      var calls = 0;
+      final tester = await _pump(
+        TreeView<_Node>(
+          roots: const [root],
+          labelOf: (node) => node.label,
+          lazyChildrenOf: (node) {
+            calls++;
+            if (calls == 1) return Future<List<_Node>>.error(StateError('x'));
+            return Future<List<_Node>>.value(const [child]);
+          },
+        ),
+      );
+
+      await tester.sendArrowRight();
+      await tester.pump();
+      await tester.pump();
+
+      var text = tester.terminalState.getText();
+      expect(calls, 1);
+      expect(text, contains('▸ root'));
+      expect(text, isNot(contains('loading')));
+
+      await tester.sendArrowRight();
+      await tester.pump();
+      await tester.pump();
+
+      text = tester.terminalState.getText();
+      expect(calls, 2);
+      expect(text, contains('▾ root'));
+      expect(text, contains('child'));
+    });
+
+    test('a synchronous throw from the loader clears the marker', () async {
+      const root = _Node('root');
+      const child = _Node('child');
+      var calls = 0;
+      final tester = await _pump(
+        TreeView<_Node>(
+          roots: const [root],
+          labelOf: (node) => node.label,
+          lazyChildrenOf: (node) {
+            calls++;
+            if (calls == 1) throw StateError('sync');
+            return Future<List<_Node>>.value(const [child]);
+          },
+        ),
+      );
+
+      await tester.sendArrowRight();
+      await tester.pump();
+      await tester.pump();
+
+      var text = tester.terminalState.getText();
+      expect(text, isNot(contains('loading')));
+      expect(text, contains('▸ root'));
+
+      await tester.sendArrowRight();
+      await tester.pump();
+      await tester.pump();
+
+      text = tester.terminalState.getText();
+      expect(calls, 2);
+      expect(text, contains('child'));
+    });
+
+    test('reports expansion changes', () async {
+      const tree = _Node('a', [_Node('a1')]);
+      final changes = <(String, bool)>[];
+      final tester = await _pump(
+        TreeView<_Node>(
+          roots: const [tree],
+          labelOf: (node) => node.label,
+          childrenOf: (node) => node.children,
+          onExpansionChanged: (node, expanded) =>
+              changes.add((node.label, expanded)),
+        ),
+      );
+
+      await tester.sendArrowRight();
+      await tester.pump();
+      await tester.sendArrowLeft();
+      await tester.pump();
+
+      expect(changes, [('a', true), ('a', false)]);
+    });
+
+    test('ignores keys when it does not own focus', () async {
+      const tree = _Node('a', [_Node('a1')]);
+      final tester = await _pump(
+        TreeView<_Node>(
+          roots: const [tree],
+          labelOf: (node) => node.label,
+          childrenOf: (node) => node.children,
+          focused: false,
+        ),
+      );
+
+      await tester.sendArrowRight();
+      await tester.pump();
+
+      final text = tester.terminalState.getText();
+      expect(text, contains('▸ a'));
+      expect(text, isNot(contains('a1')));
+    });
+
+    test('renders nothing for empty roots', () async {
+      final tester = await _pump(
+        TreeView<_Node>(roots: const [], labelOf: (node) => node.label),
+      );
+
+      expect(tester.terminalState.getText().trim(), isEmpty);
+    });
   });
 }

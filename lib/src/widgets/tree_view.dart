@@ -139,6 +139,13 @@ class _TreeViewState<T> extends nocterm.State<TreeView<T>> {
   }
 
   @override
+  void didUpdateComponent(TreeView<T> old) {
+    super.didUpdateComponent(old);
+    final length = _visibleEntries().length;
+    if (length > 0 && _index >= length) _index = length - 1;
+  }
+
+  @override
   void dispose() {
     _scroll.dispose();
     super.dispose();
@@ -165,16 +172,22 @@ class _TreeViewState<T> extends nocterm.State<TreeView<T>> {
   /// The visible rows in depth-first order, paired with their depth.
   List<(T, int)> _visibleEntries() {
     final entries = <(T, int)>[];
-    void visit(T node, int depth) {
+    // Dependency graphs can cycle, so the walk tracks the nodes on the current
+    // path: a repeat is rendered but not descended into, which keeps the
+    // flattening finite instead of recursing until the stack overflows.
+    void visit(T node, int depth, Set<T> path) {
+      if (!path.add(node)) return;
       entries.add((node, depth));
-      if (!_isExpanded(node)) return;
-      for (final child in _childrenOf(node)) {
-        visit(child, depth + 1);
+      if (_isExpanded(node)) {
+        for (final child in _childrenOf(node)) {
+          visit(child, depth + 1, path);
+        }
       }
+      path.remove(node);
     }
 
     for (final root in component.roots) {
-      visit(root, 0);
+      visit(root, 0, <T>{});
     }
     return entries;
   }
@@ -184,7 +197,9 @@ class _TreeViewState<T> extends nocterm.State<TreeView<T>> {
   int _indexOfNode(T node) {
     final entries = _visibleEntries();
     final index = entries.indexWhere((entry) => entry.$1 == node);
-    return index < 0 ? 0 : index;
+    // A missing node keeps the clamped cursor where it is; falling back to 0
+    // would silently jump to the top of the tree.
+    return index < 0 ? _cursorIndex(entries.length) : index;
   }
 
   void _revealCursor() {
@@ -207,7 +222,9 @@ class _TreeViewState<T> extends nocterm.State<TreeView<T>> {
     if (sync != null && sync.isNotEmpty) return;
 
     setState(() => _loading.add(node));
-    loader(node).then(
+    // Future.sync turns a synchronous throw from the loader into a failed
+    // future, so the error handler below always runs and clears the marker.
+    Future.sync(() => loader(node)).then(
       (children) {
         if (!mounted) return;
         setState(() {
@@ -217,9 +234,13 @@ class _TreeViewState<T> extends nocterm.State<TreeView<T>> {
       },
       onError: (Object _) {
         if (!mounted) return;
-        // The node stays collapsed-with-children-unknown so expanding it
-        // again retries the load.
-        setState(() => _loading.remove(node));
+        // Drop the failed node from the expanded set: `_isExpanded` then reads
+        // false, the row renders collapsed, and the next `→` retries the load
+        // instead of stepping into children that were never fetched.
+        setState(() {
+          _loading.remove(node);
+          _expanded.remove(node);
+        });
       },
     );
   }
@@ -377,8 +398,9 @@ class _TreeViewState<T> extends nocterm.State<TreeView<T>> {
         child: const nocterm.Text(''),
       );
     }
+    // Read the clamped cursor locally: build() stays pure, and `_index` is
+    // written only by the key handlers, a collapse, or didUpdateComponent.
     final cursor = _cursorIndex(entries.length);
-    _index = cursor;
     return nocterm.Focusable(
       focused: component.focused,
       onKeyEvent: _onKey,
