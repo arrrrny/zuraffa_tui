@@ -20,6 +20,7 @@ export 'src/core/stateful_screen.dart';
 export 'src/edge/tty_guard.dart';
 export 'src/entry/tui_entry.dart';
 export 'src/input/key_bindings.dart';
+export 'src/input/key_map.dart';
 export 'src/logging/tui_log.dart';
 export 'src/module/tui_module.dart';
 export 'src/runtime/zuraffa_tui.dart';
