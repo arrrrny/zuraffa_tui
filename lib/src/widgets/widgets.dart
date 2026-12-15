@@ -40,6 +40,16 @@ export 'package:zuraffa_tui/src/widgets/sidebar_detail.dart' show SidebarDetail;
 export 'package:zuraffa_tui/src/widgets/split_pane.dart'
     show SplitPane, SplitPaneFocus, SplitPaneSizing;
 
+// Streaming log viewer with follow + search (issue #12).
+export 'package:zuraffa_tui/src/widgets/log_viewer.dart'
+    show
+        LogBuffer,
+        LogLine,
+        LogLineParser,
+        LogLineParsers,
+        LogSeverity,
+        LogViewer;
+
 // Terminal link / clipboard widget (issue #21).
 export 'package:zuraffa_tui/src/widgets/link_text.dart' show LinkText;
 
