@@ -37,3 +37,6 @@ export 'package:zuraffa_tui/src/widgets/grid_view.dart' show GridView;
 export 'package:zuraffa_tui/src/widgets/selectable_list.dart'
     show SelectableList;
 export 'package:zuraffa_tui/src/widgets/sidebar_detail.dart' show SidebarDetail;
+
+// Terminal link / clipboard widget (issue #21).
+export 'package:zuraffa_tui/src/widgets/link_text.dart' show LinkText;
