@@ -81,3 +81,12 @@ export 'package:zuraffa_tui/src/widgets/mouse_target.dart'
 // Async command runtime (issue #15).
 export 'package:zuraffa_tui/src/widgets/command_builder.dart'
     show CommandBuilder;
+
+// Overlay / modal layer with focus trapping (issue #6).
+export 'package:zuraffa_tui/src/widgets/overlay_host.dart'
+    show
+        ConfirmDialog,
+        OverlayEntry,
+        OverlayHost,
+        OverlayHostController,
+        OverlayKeyHandler;

@@ -1,5 +1,16 @@
 ## Unreleased
 
+Overlay and modal layer with focus trapping (issue #6):
+- Add `OverlayHost` / `OverlayHostController`: a LIFO stack of overlays above
+  the root screen (`push` / `pop` / `popAll`), a dimmed background, top-first
+  key routing, Escape-to-dismiss (overridable per entry) and unhandled keys
+  absorbed so nothing leaks to the screen underneath.
+- Focus is restored on pop by construction: the background stays mounted and
+  is only key-blocked, so the widget that had focus keeps it.
+- Add `ConfirmDialog`: title, message, confirm/cancel labels and callbacks,
+  built on the host; Tab or left/right move focus, Enter/Space activates the
+  focused button, Escape cancels.
+
 Dependency / family tree navigation (issue #14):
 - Add `TreeView<T>`: a keyboard-navigable tree over visible rows with an
   expanded set, per-node status badges (`TreeStatus.open` / `locked` /
