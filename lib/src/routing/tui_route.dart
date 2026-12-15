@@ -2,11 +2,14 @@
 library;
 
 import 'package:meta/meta.dart';
-
-import '../core/component.dart';
+import 'package:nocterm/nocterm.dart' as nocterm;
 
 /// Builds the screen for one resolved route request.
-typedef TuiScreenBuilder = Screen Function(TuiRouteRequest request);
+///
+/// The result is a [nocterm.Component], so a route target may be a stateless
+/// `Screen` or a stateful `StatefulScreen`, mirroring the shell's own stateful
+/// root.
+typedef TuiScreenBuilder = nocterm.Component Function(TuiRouteRequest request);
 
 /// One navigation target: the matched route name plus the full path.
 ///
@@ -16,17 +19,24 @@ typedef TuiScreenBuilder = Screen Function(TuiRouteRequest request);
 /// win over it for that exact path.
 @immutable
 class TuiRouteRequest {
-  const TuiRouteRequest({
+  /// Creates a request; [segments] is copied into an unmodifiable list so the
+  /// request stays immutable.
+  TuiRouteRequest({
+    required this.name,
+    required List<String> segments,
+    this.argument,
+  }) : segments = List.unmodifiable(segments);
+
+  const TuiRouteRequest._({
     required this.name,
     required this.segments,
-    this.argument,
-  });
+  }) : argument = null;
 
   /// The route name of the shell's default home screen.
   static const String home = 'home';
 
   /// The request for the default home screen.
-  static const TuiRouteRequest homeRequest = TuiRouteRequest(
+  static const TuiRouteRequest homeRequest = TuiRouteRequest._(
     name: home,
     segments: [home],
   );
@@ -56,7 +66,7 @@ class TuiRouteRequest {
     if (segments.isEmpty) return homeRequest;
     return TuiRouteRequest(
       name: segments.first,
-      segments: List.unmodifiable(segments),
+      segments: segments,
       argument: segments.length > 1 ? segments.skip(1).join('/') : null,
     );
   }

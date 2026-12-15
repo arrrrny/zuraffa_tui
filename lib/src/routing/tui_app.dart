@@ -60,16 +60,6 @@ class _RouteFrame {
   final TuiScreenBuilder? builder;
 }
 
-class _UnknownRouteScreen extends Screen {
-  const _UnknownRouteScreen(this.path);
-
-  final String path;
-
-  @override
-  nocterm.Component build(nocterm.BuildContext context) =>
-      nocterm.Text('Unknown route: $path');
-}
-
 /// The app shell: a route table, a navigation stack, the shared session state
 /// and an overlay host.
 ///
@@ -114,7 +104,7 @@ class TuiApp extends StatefulScreen {
   final Object? state;
 
   /// Overrides the default [HomeRoute] screen.
-  final Screen? home;
+  final nocterm.Component? home;
 
   /// Invoked by Escape/`q` when the stack cannot pop any further.
   final void Function()? onExitAtRoot;
@@ -125,7 +115,7 @@ class TuiApp extends StatefulScreen {
     nocterm.Key? key,
     Map<String, TuiScreenBuilder> routes = const <String, TuiScreenBuilder>{},
     Object? state,
-    Screen? home,
+    nocterm.Component? home,
     void Function()? onExitAtRoot,
   }) {
     return TuiApp(
@@ -139,6 +129,9 @@ class TuiApp extends StatefulScreen {
   }
 
   /// A copy of this shell opening [route] instead of [initialRoute].
+  ///
+  /// The copy is a plain [TuiApp]; a subclass that must survive a `--route`
+  /// deep link overrides this method to return its own type.
   TuiApp withInitialRoute(String route) => TuiApp(
     key: key,
     routes: routes,
@@ -158,16 +151,20 @@ class TuiAppState extends TuiScreenState<TuiApp> {
   final List<_RouteFrame> _stack = <_RouteFrame>[];
   final Map<int, List<nocterm.OverlayEntry>> _routeOverlays =
       <int, List<nocterm.OverlayEntry>>{};
+  final Set<int> _visibleRouteOverlays = <int>{};
   final nocterm.GlobalKey<nocterm.OverlayState> _overlayKey =
       nocterm.GlobalKey<nocterm.OverlayState>();
   late final nocterm.OverlayEntry _baseEntry = nocterm.OverlayEntry(
     builder: _buildBase,
   );
   int _nextFrameId = 0;
+  Object? _session;
+  int _sessionRevision = 0;
 
   @override
   void initState() {
     super.initState();
+    _session = component.state;
     _stack.add(_homeFrame());
     final initial = component.initialRoute?.trim();
     if (initial != null && initial.isNotEmpty) {
@@ -185,6 +182,22 @@ class TuiAppState extends TuiScreenState<TuiApp> {
   /// The route currently on screen.
   TuiRouteRequest get current => _stack.last.request;
 
+  /// The shared session state currently published to every screen.
+  Object? get session => _session;
+
+  /// Publishes [state] as the shared session state and rebuilds every screen
+  /// that reads it.
+  ///
+  /// Pass the same instance after mutating it to publish the mutation: the
+  /// scope notifies dependents through a revision counter, so identity alone
+  /// does not decide whether screens rebuild.
+  void updateSession(Object? state) {
+    _session = state;
+    _sessionRevision += 1;
+    setState(() {});
+    _baseEntry.markNeedsBuild();
+  }
+
   /// Whether there is a route beneath the current one.
   bool get canPop => _stack.length > 1;
 
@@ -201,6 +214,7 @@ class TuiAppState extends TuiScreenState<TuiApp> {
             '(known: ${component.routes.keys.join(', ')})',
       );
     }
+    _hideRouteOverlays(_stack.last.id);
     setState(() => _stack.add(frame));
     _baseEntry.markNeedsBuild();
   }
@@ -213,6 +227,7 @@ class TuiAppState extends TuiScreenState<TuiApp> {
     final frame = _stack.removeLast();
     _removeRouteOverlays(frame.id);
     setState(() {});
+    _showRouteOverlays(_stack.last.id);
     _baseEntry.markNeedsBuild();
     return true;
   }
@@ -235,14 +250,16 @@ class TuiAppState extends TuiScreenState<TuiApp> {
     _removeRouteOverlays(replaced.id);
     _stack.add(frame);
     setState(() {});
+    _showRouteOverlays(_stack.last.id);
     _baseEntry.markNeedsBuild();
   }
 
   /// Inserts an overlay above the current screen.
   ///
   /// [TuiOverlayScope.app] entries (the default) survive navigation;
-  /// [TuiOverlayScope.route] entries are removed when the route that opened
-  /// them is popped or replaced.
+  /// [TuiOverlayScope.route] entries belong to the route that opened them:
+  /// they are hidden while another route is on top, re-shown when that route
+  /// returns to the top, and removed when it is popped or replaced.
   nocterm.OverlayEntry showOverlay(
     nocterm.ComponentBuilder builder, {
     TuiOverlayScope scope = TuiOverlayScope.app,
@@ -255,7 +272,9 @@ class TuiAppState extends TuiScreenState<TuiApp> {
     }
     final entry = nocterm.OverlayEntry(builder: builder);
     if (scope == TuiOverlayScope.route) {
-      (_routeOverlays[_stack.last.id] ??= <nocterm.OverlayEntry>[]).add(entry);
+      final frameId = _stack.last.id;
+      (_routeOverlays[frameId] ??= <nocterm.OverlayEntry>[]).add(entry);
+      _visibleRouteOverlays.add(frameId);
     }
     overlay.insert(entry);
     return entry;
@@ -264,8 +283,13 @@ class TuiAppState extends TuiScreenState<TuiApp> {
   /// Removes an entry inserted by [showOverlay].
   void hideOverlay(nocterm.OverlayEntry entry) {
     entry.remove();
-    for (final entries in _routeOverlays.values) {
+    for (final frameId in _routeOverlays.keys.toList()) {
+      final entries = _routeOverlays[frameId]!;
       entries.remove(entry);
+      if (entries.isEmpty) {
+        _routeOverlays.remove(frameId);
+        _visibleRouteOverlays.remove(frameId);
+      }
     }
   }
 
@@ -293,19 +317,17 @@ class TuiAppState extends TuiScreenState<TuiApp> {
   nocterm.Component _buildBase(nocterm.BuildContext context) {
     return TuiSessionScope(
       app: this,
-      state: component.state,
+      state: _session,
+      revision: _sessionRevision,
       child: _screenFor(_stack.last),
     );
   }
 
-  Screen _screenFor(_RouteFrame frame) {
+  nocterm.Component _screenFor(_RouteFrame frame) {
     final builder = frame.builder;
     if (builder != null) return builder(frame.request);
-    if (frame.request.name == TuiRouteRequest.home) {
-      return component.home ??
-          HomeRoute(routes: component.routes.keys.toList(growable: false));
-    }
-    return _UnknownRouteScreen(frame.request.path);
+    return component.home ??
+        HomeRoute(routes: component.routes.keys.toList(growable: false));
   }
 
   _RouteFrame _homeFrame() => _RouteFrame(
@@ -331,10 +353,31 @@ class TuiAppState extends TuiScreenState<TuiApp> {
   }
 
   void _removeRouteOverlays(int frameId) {
+    _visibleRouteOverlays.remove(frameId);
     final entries = _routeOverlays.remove(frameId);
     if (entries == null) return;
     for (final entry in entries) {
       entry.remove();
+    }
+  }
+
+  void _hideRouteOverlays(int frameId) {
+    if (!_visibleRouteOverlays.remove(frameId)) return;
+    final entries = _routeOverlays[frameId];
+    if (entries == null) return;
+    for (final entry in entries) {
+      entry.remove();
+    }
+  }
+
+  void _showRouteOverlays(int frameId) {
+    final entries = _routeOverlays[frameId];
+    if (entries == null || entries.isEmpty) return;
+    final overlay = _overlayKey.currentState;
+    if (overlay == null) return;
+    if (!_visibleRouteOverlays.add(frameId)) return;
+    for (final entry in entries) {
+      overlay.insert(entry);
     }
   }
 }

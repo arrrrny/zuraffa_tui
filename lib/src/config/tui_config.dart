@@ -188,9 +188,15 @@ class TuiConfig {
   String get logFile => _require(TuiConfigKey.logFile);
 
   /// Deep-link route opened at startup (`--route tasks/123`), or `null`.
+  ///
+  /// A bare `--route` with no value is a usage error: the args parser records
+  /// it as the string `true`, which this getter rejects.
   String? get route {
     final value = _values[TuiConfigKey.route.flag];
     if (value == null || value.isEmpty) return null;
+    if (value == 'true') {
+      throw const TuiConfigException('--route: missing value');
+    }
     return value;
   }
 

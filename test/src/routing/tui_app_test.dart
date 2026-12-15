@@ -2,6 +2,7 @@ import 'package:nocterm/nocterm.dart' as nocterm;
 import 'package:test/test.dart';
 import 'package:zuraffa_tui/src/config/tui_config.dart';
 import 'package:zuraffa_tui/src/core/component.dart';
+import 'package:zuraffa_tui/src/core/stateful_screen.dart';
 import 'package:zuraffa_tui/src/routing/tui_app.dart';
 import 'package:zuraffa_tui/src/routing/tui_session.dart';
 
@@ -38,6 +39,20 @@ class _SessionEchoScreen extends Screen {
     final state = session.state as _AppState;
     return nocterm.Text('$label user=${state.user}');
   }
+}
+
+/// A stateful route target: the shell's route table accepts any component.
+class _StatefulLabelScreen extends StatefulScreen {
+  const _StatefulLabelScreen();
+
+  @override
+  TuiScreenState createState() => _StatefulLabelScreenState();
+}
+
+class _StatefulLabelScreenState extends TuiScreenState<_StatefulLabelScreen> {
+  @override
+  nocterm.Component buildScreen(nocterm.BuildContext context) =>
+      const nocterm.Text('stateful-screen');
 }
 
 Map<String, TuiScreenBuilder> _routes() => {
@@ -251,6 +266,151 @@ void main() {
       app.hideOverlay(appEntry);
       await harness.pumpAndSettle();
       expect(harness.lastFrameText, isNot(contains('app-overlay')));
+    });
+
+    test('a stateful screen is a valid route target', () async {
+      final harness = TuiHarness(size: const nocterm.Size(40, 8));
+      addTearDown(harness.dispose);
+      final key = nocterm.GlobalKey<TuiAppState>();
+
+      await harness.mount(
+        TuiApp(
+          key: key,
+          routes: {'counter': (_) => const _StatefulLabelScreen()},
+        ),
+      );
+      await harness.pumpAndSettle();
+
+      key.currentState!.push('counter');
+      await harness.pumpAndSettle();
+      expect(harness.lastFrameText, contains('stateful-screen'));
+    });
+
+    test('route-scoped overlays hide under a pushed route and return on pop',
+        () async {
+      final harness = TuiHarness(size: const nocterm.Size(40, 8));
+      addTearDown(harness.dispose);
+      final key = nocterm.GlobalKey<TuiAppState>();
+
+      await harness.mount(TuiApp(key: key, routes: _routes()));
+      await harness.pumpAndSettle();
+      final app = key.currentState!;
+
+      app.push('tasks');
+      await harness.pumpAndSettle();
+      app.showOverlay(
+        (context) => nocterm.Positioned(
+          left: 0,
+          top: 3,
+          child: nocterm.Text('route-overlay'),
+        ),
+        scope: TuiOverlayScope.route,
+      );
+      await harness.pumpAndSettle();
+      expect(harness.lastFrameText, contains('route-overlay'));
+
+      app.push('detail');
+      await harness.pumpAndSettle();
+      expect(harness.lastFrameText, contains('detail-screen'));
+      expect(harness.lastFrameText, isNot(contains('route-overlay')));
+
+      app.pop();
+      await harness.pumpAndSettle();
+      expect(harness.lastFrameText, contains('tasks-screen'));
+      expect(harness.lastFrameText, contains('route-overlay'));
+    });
+
+    test('replace removes the replaced route overlays for good', () async {
+      final harness = TuiHarness(size: const nocterm.Size(40, 8));
+      addTearDown(harness.dispose);
+      final key = nocterm.GlobalKey<TuiAppState>();
+
+      await harness.mount(TuiApp(key: key, routes: _routes()));
+      await harness.pumpAndSettle();
+      final app = key.currentState!;
+
+      app.push('tasks');
+      await harness.pumpAndSettle();
+      app.showOverlay(
+        (context) => nocterm.Positioned(
+          left: 0,
+          top: 3,
+          child: nocterm.Text('route-overlay'),
+        ),
+        scope: TuiOverlayScope.route,
+      );
+      await harness.pumpAndSettle();
+      expect(harness.lastFrameText, contains('route-overlay'));
+
+      app.replace('settings');
+      await harness.pumpAndSettle();
+      expect(harness.lastFrameText, contains('settings-screen'));
+      expect(harness.lastFrameText, isNot(contains('route-overlay')));
+
+      app.pop();
+      await harness.pumpAndSettle();
+      expect(harness.lastFrameText, contains('Home'));
+      expect(harness.lastFrameText, isNot(contains('route-overlay')));
+    });
+
+    test('hideOverlay drops a route-scoped entry so it never returns',
+        () async {
+      final harness = TuiHarness(size: const nocterm.Size(40, 8));
+      addTearDown(harness.dispose);
+      final key = nocterm.GlobalKey<TuiAppState>();
+
+      await harness.mount(TuiApp(key: key, routes: _routes()));
+      await harness.pumpAndSettle();
+      final app = key.currentState!;
+
+      app.push('tasks');
+      await harness.pumpAndSettle();
+      final entry = app.showOverlay(
+        (context) => nocterm.Positioned(
+          left: 0,
+          top: 3,
+          child: nocterm.Text('route-overlay'),
+        ),
+        scope: TuiOverlayScope.route,
+      );
+      await harness.pumpAndSettle();
+      expect(harness.lastFrameText, contains('route-overlay'));
+
+      app.hideOverlay(entry);
+      await harness.pumpAndSettle();
+      expect(harness.lastFrameText, isNot(contains('route-overlay')));
+
+      app.push('detail');
+      await harness.pumpAndSettle();
+      app.pop();
+      await harness.pumpAndSettle();
+      expect(harness.lastFrameText, isNot(contains('route-overlay')));
+    });
+
+    test('updateSession rebuilds screens on a mutated state', () async {
+      final harness = TuiHarness(size: const nocterm.Size(40, 8));
+      addTearDown(harness.dispose);
+      final key = nocterm.GlobalKey<TuiAppState>();
+      final state = _AppState('ada');
+
+      await harness.mount(
+        TuiApp(
+          key: key,
+          state: state,
+          routes: {'tasks': (_) => const _SessionEchoScreen('tasks', null)},
+        ),
+      );
+      await harness.pumpAndSettle();
+      final app = key.currentState!;
+
+      app.push('tasks');
+      await harness.pumpAndSettle();
+      expect(harness.lastFrameText, contains('tasks user=ada'));
+
+      state.user = 'bob';
+      app.updateSession(state);
+      await harness.pumpAndSettle();
+      expect(harness.lastFrameText, contains('tasks user=bob'));
     });
 
     test(

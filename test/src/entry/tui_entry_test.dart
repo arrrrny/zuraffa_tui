@@ -269,6 +269,16 @@ void main() {
       expect(code, TuiExitCode.usage);
       expect(runs, 0);
     });
+
+    test('--route does not swallow --help', () async {
+      final code = await entry().run(
+        const _TestScreen(),
+        args: ['--route', '--help'],
+      );
+      expect(code, TuiExitCode.ok);
+      expect(output.out.toString(), contains('--route <name>'));
+      expect(runs, 0);
+    });
   });
 
   group('TuiEntry cooperative shutdown', () {

@@ -20,6 +20,7 @@ class TuiSessionScope extends nocterm.InheritedComponent {
     super.key,
     required this.app,
     required this.state,
+    this.revision = 0,
     required super.child,
   });
 
@@ -29,9 +30,16 @@ class TuiSessionScope extends nocterm.InheritedComponent {
   /// The shared app state object the caller handed to [TuiApp].
   ///
   /// It is the same instance on every screen; mutating it mutates the app's
-  /// state. Screens rebuild when the router navigates, so a mutation followed
-  /// by a navigation is visible everywhere.
+  /// state. Screens rebuild when the router navigates or when
+  /// [TuiAppState.updateSession] publishes the state, so a mutation followed
+  /// by either is visible everywhere.
   final Object? state;
+
+  /// Monotonic counter bumped by [TuiAppState.updateSession].
+  ///
+  /// [updateShouldNotify] compares it so a mutation of the same [state]
+  /// instance still notifies every dependent screen.
+  final int revision;
 
   /// The nearest session scope, or `null` outside a [TuiApp].
   static TuiSessionScope? maybeOf(nocterm.BuildContext context) =>
@@ -53,7 +61,8 @@ class TuiSessionScope extends nocterm.InheritedComponent {
   @override
   bool updateShouldNotify(covariant TuiSessionScope oldComponent) =>
       !identical(oldComponent.app, app) ||
-      !identical(oldComponent.state, state);
+      !identical(oldComponent.state, state) ||
+      oldComponent.revision != revision;
 }
 
 /// Convenience access to the session scope from a build context.

@@ -97,8 +97,9 @@ await ZuraffaTui.run(app);
 - `TuiAppState` owns the stack: `push('tasks/123')`, `pop()` and
   `replace(...)`. The longest registered route prefix matches, and the rest of
   the path is the request `argument`.
-- Every screen is mounted under a `TuiSessionScope`: `TuiSessionScope.of
-  (context)` returns the shared `state` object and the router.
+- Every screen is mounted under a `TuiSessionScope`: `TuiSessionScope.of(context)`
+  returns the shared `state` object and the router. `TuiAppState.updateSession(...)`
+  publishes a mutated state and rebuilds the screens reading it.
 - `HomeRoute` is the default root screen. Escape and `q` pop the stack, and at
   the root they invoke `TuiApp.onExitAtRoot`.
 - `--route tasks/123` deep-links at startup: `TuiConfig.route` carries it,

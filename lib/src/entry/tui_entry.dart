@@ -457,7 +457,7 @@ class _CliArgs {
         case '--version':
           if (action != _CliAction.help) action = _CliAction.version;
         case '--route':
-          if (index + 1 < args.length) {
+          if (index + 1 < args.length && !args[index + 1].startsWith('-')) {
             route = args[++index];
           } else {
             unknown.add(arg);

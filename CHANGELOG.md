@@ -1,5 +1,14 @@
 ## Unreleased
 
+App shell and screen router (issue #16):
+- Add `TuiApp`: a route table (`name -> screen builder` for any
+  `nocterm.Component`, stateless or stateful), a navigation stack
+  (`push` / `pop` / `replace`), shared session state injected through
+  `TuiSessionScope` (`updateSession(...)` publishes a mutation),
+  Escape/`q` back handling with `onExitAtRoot`, app- and route-scoped
+  overlays, and `--route` deep links through `TuiApp.fromConfig` /
+  `TuiEntry`.
+
 - `TuiEntry` CLI entry scaffold (#25): `-h` / `--help` / `--version` work off a
   TTY, a piped stdout is refused with an actionable message and a non-zero
   exit, SIGINT / SIGTERM shut down cooperatively (final frame flush, tracked
