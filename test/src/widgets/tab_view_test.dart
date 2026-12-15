@@ -288,8 +288,9 @@ void main() {
         expect(counterKey.currentState, same(first));
         expect(tester.terminalState.getText(), contains('counter:1'));
 
-        // Each page was built exactly once.
-        expect(built, ['B', 'C']);
+        // Kept pages rebuild from their builder every frame: the content is
+        // fresh while the keyed element preserves the state.
+        expect(built.toSet(), {'B', 'C'});
       },
     );
 
@@ -357,7 +358,161 @@ void main() {
       await _press(tester, ']');
       expect(tester.terminalState.getText(), contains('page-b'));
     });
+
+    test('ignores pager keys when focused is false', () async {
+      final tester = await _tester();
+
+      await tester.pumpComponent(
+        TabView(
+          focused: false,
+          showDigits: true,
+          pages: [
+            TabPage(label: 'A', builder: () => const nocterm.Text('page-a')),
+            TabPage(label: 'B', builder: () => const nocterm.Text('page-b')),
+            TabPage(label: 'C', builder: () => const nocterm.Text('page-c')),
+          ],
+        ),
+      );
+      await tester.pump();
+
+      await _press(tester, ']');
+      await _press(tester, '3');
+      expect(tester.terminalState.getText(), contains('[1:A]'));
+      expect(tester.terminalState.getText(), contains('page-a'));
+      expect(tester.terminalState.getText(), isNot(contains('page-b')));
+    });
+
+    test('reports every change through onChanged', () async {
+      final tester = await _tester();
+      final seen = <int>[];
+
+      await tester.pumpComponent(
+        TabView(
+          onChanged: seen.add,
+          pages: [
+            TabPage(label: 'A', builder: () => const nocterm.Text('page-a')),
+            TabPage(label: 'B', builder: () => const nocterm.Text('page-b')),
+            TabPage(label: 'C', builder: () => const nocterm.Text('page-c')),
+          ],
+        ),
+      );
+      await tester.pump();
+
+      await _press(tester, ']');
+      await _press(tester, ']');
+      // The wrap from the last tab back to the first is a change too.
+      await _press(tester, ']');
+      expect(seen, [1, 2, 0]);
+    });
+
+    test('renders nothing for an empty page list and ignores keys', () async {
+      final tester = await _tester();
+
+      await tester.pumpComponent(const TabView(pages: []));
+      await tester.pump();
+      expect(tester.terminalState.getText().trim(), isEmpty);
+
+      await _press(tester, ']');
+      expect(tester.terminalState.getText().trim(), isEmpty);
+    });
+
+    test('a kept page rebuilds with updated props', () async {
+      final tester = await _tester();
+      final hostKey = nocterm.GlobalKey<_HostState>();
+      var value = 'v1';
+
+      await tester.pumpComponent(
+        _Host(
+          key: hostKey,
+          buildChild: (_) => TabView(
+            keepAlive: true,
+            pages: [
+              TabPage(label: 'A', builder: () => nocterm.Text('A-$value')),
+              TabPage(label: 'B', builder: () => const nocterm.Text('page-b')),
+            ],
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(tester.terminalState.getText(), contains('A-v1'));
+
+      // Visit B so A is kept while inactive, then update A's prop.
+      await _press(tester, ']');
+      value = 'v2';
+      hostKey.currentState!.refresh();
+      await tester.pump();
+      expect(tester.terminalState.getText(), contains('page-b'));
+
+      await _press(tester, '[');
+      expect(tester.terminalState.getText(), contains('A-v2'));
+      expect(tester.terminalState.getText(), isNot(contains('A-v1')));
+    });
+
+    test('a kept page follows its page across a reorder', () async {
+      final tester = await _tester();
+      final hostKey = nocterm.GlobalKey<_HostState>();
+      final counterKey = nocterm.GlobalKey<CounterPageState>();
+      var pages = <TabPage>[
+        const TabPage(
+          key: nocterm.ValueKey<String>('a'),
+          label: 'A',
+          builder: _textPageA,
+        ),
+        TabPage(
+          key: const nocterm.ValueKey<String>('b'),
+          label: 'B',
+          builder: () => _CounterPage(key: counterKey),
+        ),
+      ];
+
+      await tester.pumpComponent(
+        _Host(
+          key: hostKey,
+          buildChild: (_) =>
+              TabView(initialIndex: 1, keepAlive: true, pages: pages),
+        ),
+      );
+      await tester.pump();
+
+      final counter = counterKey.currentState!;
+      counter.increment();
+      await tester.pump();
+      expect(tester.terminalState.getText(), contains('counter:1'));
+
+      // Reorder: index 1 is now page A, and page B (with its state) moves to
+      // index 0 instead of being rendered under A's tab.
+      pages = [pages[1], pages[0]];
+      hostKey.currentState!.refresh();
+      await tester.pump();
+      expect(tester.terminalState.getText(), contains('page-a'));
+      expect(tester.terminalState.getText(), isNot(contains('counter:1')));
+
+      await _press(tester, '[');
+      expect(counterKey.currentState, same(counter));
+      expect(tester.terminalState.getText(), contains('counter:1'));
+    });
   });
+}
+
+nocterm.Component _textPageA() => const nocterm.Text('page-a');
+
+/// A host whose props a test can change, so a [TabView] below it is updated
+/// in place (`pumpComponent` remounts the root, discarding its state).
+class _Host extends nocterm.StatefulComponent {
+  const _Host({super.key, required this.buildChild});
+
+  final nocterm.Component Function(_HostState state) buildChild;
+
+  @override
+  nocterm.State<_Host> createState() => _HostState();
+}
+
+class _HostState extends nocterm.State<_Host> {
+  void refresh() => setState(() {});
+
+  @override
+  nocterm.Component build(nocterm.BuildContext context) =>
+      component.buildChild(this);
 }
 
 nocterm.Component _hintPageA() => const nocterm.Text('page-a');

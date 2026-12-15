@@ -9,16 +9,30 @@ import 'tab_bar.dart';
 /// [hints] it contributes to the hint bar while it is the active page.
 class TabPage {
   const TabPage({
+    this.key,
     required this.label,
     required this.builder,
     this.hints = const <KeyHint>[],
   });
 
+  /// Stable identity of this page across rebuilds.
+  ///
+  /// A [TabView] with [TabView.keepAlive] matches kept pages by this key, so a
+  /// page's state follows the page when [TabView.pages] is reordered. Keys
+  /// must be unique among a [TabView]'s pages. When null the page is
+  /// positional: its identity is its index, and state follows the index when
+  /// the list changes.
+  final nocterm.Key? key;
+
   /// The label the [TabBar] shows for this page.
   final String label;
 
-  /// Builds the page's component. Called only while this page is active
-  /// (and, with [TabView.keepAlive], once per visited page).
+  /// Builds the page's component.
+  ///
+  /// Called for the active page on every build, and with
+  /// [TabView.keepAlive] for every visited page on every build: the keyed
+  /// element keeps its state while the returned content stays fresh. Keep it
+  /// cheap and free of side effects.
   final nocterm.Component Function() builder;
 
   /// The page's own key hints, shown in the hint line while it is active.
@@ -41,13 +55,18 @@ class TabPage {
 ///     ends.
 ///   * with [showDigits], `1`-`9` jump directly to that tab (tabs past the
 ///     ninth are reachable with `[`/`]`).
-///   * keys the pager does not use bubble down to the active page, so a page
-///     keeps its own key handling and hints.
+///   * the active page sees a key before the pager: events dispatch
+///     depth-first from the focused leaf upward, so `[`, `]` and digit keys
+///     reach the pager only when the page does not consume them. A page that
+///     needs those characters itself (a text field) should leave them
+///     unhandled, or it disables paging while it is focused.
 ///
 /// Only the active page is built. Switching tabs discards the page's state
 /// (its cursor, selection, scroll offset) unless [keepAlive] is set; with
 /// [keepAlive] every visited page stays mounted, laid out offscreen when
-/// inactive, so switching back restores it exactly.
+/// inactive, so switching back restores it exactly. Kept pages still rebuild
+/// from their builder on every frame, so updated props reach them; a page's
+/// identity is its [TabPage.key] when given and its index otherwise.
 ///
 /// ```dart
 /// TabView(
@@ -100,8 +119,12 @@ class TabView extends nocterm.StatefulComponent {
 class _TabViewState extends nocterm.State<TabView> {
   late int _index;
 
-  /// Pages kept mounted under [TabView.keepAlive], keyed by page index.
-  final Map<int, nocterm.Component> _kept = <int, nocterm.Component>{};
+  /// Identities of the pages kept mounted under [TabView.keepAlive].
+  ///
+  /// A page's identity is its [TabPage.key] or, unkeyed, its index. Only the
+  /// identities are tracked: the page is rebuilt from its builder every frame,
+  /// and the keyed element is what preserves its state.
+  final Set<Object> _visited = <Object>{};
 
   @override
   void initState() {
@@ -115,9 +138,12 @@ class _TabViewState extends nocterm.State<TabView> {
     super.didUpdateComponent(oldComponent);
     _index = _clamp(_index);
     if (!component.keepAlive) {
-      _kept.clear();
+      _visited.clear();
     } else {
-      _kept.removeWhere((index, _) => index >= component.pages.length);
+      final live = <Object>{
+        for (var i = 0; i < component.pages.length; i++) _identity(i),
+      };
+      _visited.removeWhere((identity) => !live.contains(identity));
     }
     _remember(_index);
   }
@@ -128,9 +154,12 @@ class _TabViewState extends nocterm.State<TabView> {
     return index.clamp(0, count - 1);
   }
 
+  /// The identity of the page at [index]: its [TabPage.key], or the index.
+  Object _identity(int index) => component.pages[index].key ?? index;
+
   void _remember(int index) {
     if (!component.keepAlive || component.pages.isEmpty) return;
-    _kept.putIfAbsent(index, () => component.pages[index].builder());
+    _visited.add(_identity(index));
   }
 
   void _select(int index) {
@@ -176,7 +205,8 @@ class _TabViewState extends nocterm.State<TabView> {
   /// With it, every visited page stays in a [Stack]; the active one sits at
   /// the origin and the others are positioned one viewport to the right,
   /// where the stack's clipping keeps them unpainted but laid out (and
-  /// therefore alive).
+  /// therefore alive). Each page is keyed by its identity and rebuilt from its
+  /// builder on every frame: the element survives, the content stays current.
   nocterm.Component _pageArea() {
     final pages = component.pages;
     if (pages.isEmpty) return const nocterm.SizedBox.shrink();
@@ -190,20 +220,22 @@ class _TabViewState extends nocterm.State<TabView> {
       builder: (context, constraints) {
         final width = constraints.maxWidth;
         final height = constraints.maxHeight;
-        final indices = _kept.keys.toList()..sort();
         return nocterm.Stack(
           fit: nocterm.StackFit.expand,
           clipBehavior: nocterm.Clip.hardEdge,
           children: [
-            for (final index in indices)
-              nocterm.Positioned(
-                key: nocterm.ValueKey<int>(index),
-                left: index == _index ? 0 : width,
-                top: 0,
-                width: width.isFinite ? width : null,
-                height: height.isFinite ? height : null,
-                child: _kept[index]!,
-              ),
+            for (var index = 0; index < pages.length; index++)
+              if (_visited.contains(_identity(index)))
+                nocterm.Positioned(
+                  key: nocterm.ValueKey<Object>(_identity(index)),
+                  left: index == _index ? 0 : width,
+                  top: 0,
+                  width: width.isFinite ? width : null,
+                  height: height.isFinite ? height : null,
+                  // Rebuilt every frame: the keyed element keeps its State
+                  // while new props reach it (a cached instance would freeze).
+                  child: pages[index].builder(),
+                ),
           ],
         );
       },
