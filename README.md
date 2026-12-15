@@ -46,6 +46,24 @@ Future<void> main() async {
 The `zfa make --with=tui` generator (in core) emits list/detail screens bound
 to an entity's use cases; the generated code imports this package.
 
+## Entry point
+
+`TuiEntry` is the reusable `main` of a TUI app: it owns the command line
+(`-h` / `--help` / `--version` work without a TTY), refuses a piped stdout with
+an actionable message instead of hanging, and restores the terminal on every
+exit path — clean exit, SIGINT / SIGTERM, or an uncaught error:
+
+```dart
+Future<void> main(List<String> args) async {
+  exitCode = await TuiEntry().run(const HelloScreen(), args: args);
+}
+```
+
+Configure it with `TuiEntryConfig` (app name and version, the `ZfaContext`,
+theme, key bindings, shutdown budgets). The process seams (`TuiTerminal`,
+`TuiOutput`, `TuiSignals`, the screen runner) are constructor-injectable for
+tests.
+
 ## Module
 
 `TuiModule` is the `ZfaModule` composition unit of the runtime: it registers no

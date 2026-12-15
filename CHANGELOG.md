@@ -1,5 +1,13 @@
 ## Unreleased
 
+- `TuiEntry` CLI entry scaffold (#25): `-h` / `--help` / `--version` work off a
+  TTY, a piped stdout is refused with an actionable message and a non-zero
+  exit, SIGINT / SIGTERM shut down cooperatively (final frame flush, tracked
+  writes settled or reported, terminal restored, exit 0), and an uncaught
+  error restores the terminal and exits non-zero. Configured through
+  `TuiEntryConfig`; the terminal / output / signal / runner seams are
+  injectable.
+
 v8 kernel migration (issue #4) — **BREAKING**:
 - Depend on `zuraffa_core: ^8.0.0-dev.33`; drop `zuraffa` and `get_it`.
 - Removed the `zuraffa_tui` executable and four public exports
