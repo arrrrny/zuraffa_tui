@@ -210,6 +210,60 @@ void main() {
         map.pushScope(KeyScope.board);
         expect(map.actionFor('g t'), 'board.goto');
       });
+
+      test('actionFor resolves a digit-slot sequence', () {
+        final map = KeyMap()..bind(KeyScope.board, 'a 1..9', 'task.assign');
+        map.pushScope(KeyScope.board);
+        expect(map.actionFor('a 3'), 'task.assign');
+        expect(map.actionFor('a 0'), isNull, reason: '0 is not a digit slot');
+      });
+    });
+
+    group('binding maintenance', () {
+      test('unbind removes a normalized binding and reports it', () {
+        final map = KeyMap()..bind(KeyScope.app, 'g t', 'goto.tasks');
+        expect(map.bindingsFor(KeyScope.app), {'g t': 'goto.tasks'});
+        expect(map.unbind(KeyScope.app, '  g   t '), isTrue);
+        expect(map.bindingsFor(KeyScope.app), isEmpty);
+        expect(map.unbind(KeyScope.app, 'g t'), isFalse);
+      });
+
+      test('bindingsFor is empty for a scope with no bindings', () {
+        final map = KeyMap();
+        expect(map.bindingsFor(KeyScope.board), isEmpty);
+      });
+
+      test('bindingsFor is an unmodifiable view', () {
+        final map = KeyMap()..bind(KeyScope.app, 'x', 'app.x');
+        expect(
+          () => map.bindingsFor(KeyScope.app)['y'] = 'app.y',
+          throwsUnsupportedError,
+        );
+      });
+
+      test('reset drops the buffered keys', () {
+        final map = KeyMap()..bind(KeyScope.app, 'g t', 'goto.tasks');
+        map.pushScope(KeyScope.app);
+        expect(map.handle('g'), isNull);
+        expect(map.pendingKeys, ['g']);
+        map.reset();
+        expect(map.pendingKeys, isEmpty);
+      });
+
+      test('activeScopes lists the pushed scopes in order', () {
+        final map = KeyMap();
+        map.pushScope(KeyScope.app);
+        map.pushScope(KeyScope.board);
+        expect(map.activeScopes, [KeyScope.app, KeyScope.board]);
+      });
+
+      test('activeScopes is an unmodifiable view', () {
+        final map = KeyMap()..pushScope(KeyScope.app);
+        expect(
+          () => map.activeScopes.add(KeyScope.board),
+          throwsUnsupportedError,
+        );
+      });
     });
 
     group('scope stack', () {
@@ -225,6 +279,27 @@ void main() {
         final map = KeyMap();
         expect(map.popScope(), isFalse);
         expect(map.activeScopes, isEmpty);
+      });
+
+      test('popping a scope drops the buffered prefix', () {
+        final map = KeyMap()..bind(KeyScope.board, 'g t', 'board.goto');
+        map.pushScope(KeyScope.board);
+        expect(map.handle('g'), isNull);
+        expect(map.pendingKeys, ['g']);
+
+        expect(map.popScope(), isTrue);
+        expect(map.pendingKeys, isEmpty);
+        expect(map.handle('t'), isNull);
+      });
+
+      test('pushing a scope drops the buffered prefix', () {
+        final map = KeyMap()..bind(KeyScope.app, 'g t', 'app.goto');
+        map.pushScope(KeyScope.app);
+        expect(map.handle('g'), isNull);
+        expect(map.pendingKeys, ['g']);
+
+        map.pushScope(KeyScope.board);
+        expect(map.pendingKeys, isEmpty);
       });
     });
   });

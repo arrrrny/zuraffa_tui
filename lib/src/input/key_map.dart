@@ -65,7 +65,7 @@ final class AppKeyScope extends KeyScope {
   bool operator ==(Object other) => other is AppKeyScope;
 
   @override
-  int get hashCode => label.hashCode;
+  int get hashCode => Object.hash(AppKeyScope, label);
 
   @override
   String toString() => label;
@@ -269,19 +269,31 @@ class KeyMap {
   List<String> get pendingKeys => List<String>.unmodifiable(_pending);
 
   /// Pushes [scope] onto the active stack.
-  void pushScope(KeyScope scope) => _scopes.add(scope);
+  ///
+  /// A buffered prefix is dropped: it was started against the previous scope
+  /// stack, so it must not resolve against the new one.
+  void pushScope(KeyScope scope) {
+    _pending.clear();
+    _scopes.add(scope);
+  }
 
   /// Removes [scope] (or the most recently pushed scope when omitted) from
   /// the active stack. Returns whether something was removed.
+  ///
+  /// A buffered prefix is dropped when a scope is removed: it was started
+  /// against the previous scope stack, so it must not resolve against the new
+  /// one.
   bool popScope([KeyScope? scope]) {
     if (_scopes.isEmpty) return false;
     if (scope == null) {
       _scopes.removeLast();
+      _pending.clear();
       return true;
     }
     final index = _scopes.lastIndexOf(scope);
     if (index < 0) return false;
     _scopes.removeAt(index);
+    _pending.clear();
     return true;
   }
 
@@ -348,11 +360,22 @@ class KeyMap {
   }
 
   /// The action [sequence] resolves to under the active scopes, or `null`.
+  ///
+  /// [sequence] is matched the same way [handle] matches buffered keys, so a
+  /// digit-slot pattern answers for a concrete digit: with `'a 1..9'` bound,
+  /// `actionFor('a 3')` returns the slot's action.
   String? actionFor(String sequence) {
     final normalized = _normalize(sequence);
+    if (normalized.isEmpty) return null;
+    final keys = normalized.split(' ');
     for (final scope in _orderedScopes()) {
-      final action = _bindings[scope]?[normalized];
-      if (action != null) return action;
+      final table = _bindings[scope];
+      if (table == null) continue;
+      for (final entry in table.entries) {
+        if (_match(entry.key.split(' '), keys) == _Match.exact) {
+          return entry.value;
+        }
+      }
     }
     return null;
   }
