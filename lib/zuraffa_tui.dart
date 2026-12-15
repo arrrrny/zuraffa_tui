@@ -14,6 +14,10 @@
 library;
 
 export 'src/binding/binding.dart';
+export 'src/command/command_registry.dart';
+export 'src/command/command_state.dart';
+export 'src/command/flash_host.dart';
+export 'src/command/tui_command.dart';
 export 'src/config/tui_config.dart';
 export 'src/core/component.dart';
 export 'src/core/stateful_screen.dart';

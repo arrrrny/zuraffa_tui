@@ -46,3 +46,7 @@ export 'package:zuraffa_tui/src/input/display_cells.dart'
     show CellPosition, DisplayCells;
 export 'package:zuraffa_tui/src/widgets/mouse_target.dart'
     show MouseTarget, WheelDirection;
+
+// Async command runtime (issue #15).
+export 'package:zuraffa_tui/src/widgets/command_builder.dart'
+    show CommandBuilder;

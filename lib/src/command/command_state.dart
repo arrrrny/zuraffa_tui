@@ -1,0 +1,107 @@
+/// The renderable state of a [TuiCommand] (issue #15).
+///
+/// A sealed family, so a `switch` over a [CommandState] is exhaustive without
+/// an `else` fallback:
+///
+/// ```dart
+/// switch (command.state) {
+///   CommandIdle() => const Text('ready'),
+///   CommandRunning() => const ProgressBar(indeterminate: true),
+///   CommandSuccess(:final value) => Text('saved $value'),
+///   CommandFailure(:final error) => Text('failed: $error'),
+/// }
+/// ```
+library;
+
+import 'package:meta/meta.dart';
+
+/// The state of a [TuiCommand]: idle, running, succeeded, or failed.
+@immutable
+sealed class CommandState<T> {
+  const CommandState();
+
+  /// The successful value, or `null` in every other state.
+  T? get valueOrNull => null;
+
+  /// The failure, or `null` in every other state.
+  Object? get errorOrNull => null;
+
+  /// Whether a run is in flight.
+  bool get isRunning => false;
+}
+
+/// No run has started, or the last run was cancelled.
+final class CommandIdle<T> extends CommandState<T> {
+  const CommandIdle();
+
+  @override
+  bool operator ==(Object other) => other is CommandIdle<T>;
+
+  @override
+  int get hashCode => (CommandIdle<T>).hashCode;
+
+  @override
+  String toString() => 'CommandIdle<$T>()';
+}
+
+/// A run is in flight.
+final class CommandRunning<T> extends CommandState<T> {
+  const CommandRunning();
+
+  @override
+  bool get isRunning => true;
+
+  @override
+  bool operator ==(Object other) => other is CommandRunning<T>;
+
+  @override
+  int get hashCode => (CommandRunning<T>).hashCode;
+
+  @override
+  String toString() => 'CommandRunning<$T>()';
+}
+
+/// The last run completed successfully with [value].
+final class CommandSuccess<T> extends CommandState<T> {
+  const CommandSuccess(this.value);
+
+  /// The value the action produced.
+  final T value;
+
+  @override
+  T? get valueOrNull => value;
+
+  @override
+  bool operator ==(Object other) =>
+      other is CommandSuccess<T> && other.value == value;
+
+  @override
+  int get hashCode => Object.hash(CommandSuccess<T>, value);
+
+  @override
+  String toString() => 'CommandSuccess<$T>($value)';
+}
+
+/// The last run failed with [error].
+final class CommandFailure<T> extends CommandState<T> {
+  const CommandFailure(this.error, [this.stackTrace]);
+
+  /// The thrown error.
+  final Object error;
+
+  /// The stack trace captured with [error], when available.
+  final StackTrace? stackTrace;
+
+  @override
+  Object? get errorOrNull => error;
+
+  @override
+  bool operator ==(Object other) =>
+      other is CommandFailure<T> && other.error == error;
+
+  @override
+  int get hashCode => Object.hash(CommandFailure<T>, error);
+
+  @override
+  String toString() => 'CommandFailure<$T>($error)';
+}

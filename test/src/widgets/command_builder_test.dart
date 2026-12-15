@@ -1,0 +1,126 @@
+import 'dart:async';
+
+import 'package:nocterm/nocterm.dart' as nocterm;
+import 'package:test/test.dart';
+import 'package:zuraffa_tui/src/command/command_state.dart';
+import 'package:zuraffa_tui/src/command/flash_host.dart';
+import 'package:zuraffa_tui/src/command/tui_command.dart';
+import 'package:zuraffa_tui/src/widgets/command_builder.dart';
+
+import '../../helpers/tui_harness.dart';
+
+nocterm.Component _stateLabel(
+  nocterm.BuildContext context,
+  CommandState<int> state,
+) => switch (state) {
+  CommandIdle<int>() => const nocterm.Text('idle'),
+  CommandRunning<int>() => const nocterm.Text('running'),
+  CommandSuccess<int>(:final value) => nocterm.Text('ok $value'),
+  CommandFailure<int>(:final error) => nocterm.Text('err $error'),
+};
+
+void main() {
+  group('CommandBuilder (issue #15)', () {
+    test('renders idle, running and success in order', () async {
+      final harness = TuiHarness(size: const nocterm.Size(40, 6));
+      addTearDown(harness.dispose);
+      final completer = Completer<int>();
+      final command = TuiCommand<int>(action: (_) => completer.future);
+
+      await harness.mount(
+        CommandBuilder<int>(command: command, builder: _stateLabel),
+      );
+      expect(harness.lastFrameText, contains('idle'));
+
+      final running = command.run();
+      await harness.pumpAndSettle();
+      expect(command.state, isA<CommandRunning<int>>());
+      // No custom running builder: the default indeterminate progress bar.
+      expect(harness.lastFrameText, contains('█'));
+
+      completer.complete(3);
+      await running;
+      await harness.pumpAndSettle();
+      expect(harness.lastFrameText, contains('ok 3'));
+    });
+
+    test('renders the failure state', () async {
+      final harness = TuiHarness(size: const nocterm.Size(40, 6));
+      addTearDown(harness.dispose);
+      final command = TuiCommand<int>(
+        action: (_) async => throw StateError('boom'),
+      );
+
+      await harness.mount(
+        CommandBuilder<int>(command: command, builder: _stateLabel),
+      );
+      await command.run();
+      await harness.pumpAndSettle();
+
+      expect(harness.lastFrameText, contains('err Bad state: boom'));
+    });
+
+    test('a custom running builder replaces the default progress', () async {
+      final harness = TuiHarness(size: const nocterm.Size(40, 6));
+      addTearDown(harness.dispose);
+      final completer = Completer<int>();
+      final command = TuiCommand<int>(action: (_) => completer.future);
+
+      await harness.mount(
+        CommandBuilder<int>(
+          command: command,
+          builder: _stateLabel,
+          running: (_) => const nocterm.Text('working…'),
+        ),
+      );
+      command.run();
+      await harness.pumpAndSettle();
+
+      expect(harness.lastFrameText, contains('working…'));
+      completer.complete(1);
+      await harness.pumpAndSettle();
+    });
+
+    test('renders the live flash message above the settled state', () async {
+      final harness = TuiHarness(size: const nocterm.Size(40, 6));
+      addTearDown(harness.dispose);
+      final flash = FlashHost();
+      addTearDown(flash.dispose);
+      final command = TuiCommand<int>(action: (_) async => 1);
+
+      await harness.mount(
+        CommandBuilder<int>(
+          command: command,
+          builder: _stateLabel,
+          flash: flash,
+        ),
+      );
+      await command.run();
+      await harness.pumpAndSettle();
+
+      flash.show(const FlashMessage('saved!', kind: FlashKind.success));
+      await harness.pumpAndSettle();
+
+      expect(harness.lastFrameText, contains('saved!'));
+      expect(harness.lastFrameText, contains('ok 1'));
+    });
+
+    test('unsubscribes from the command when unmounted', () async {
+      final completer = Completer<int>();
+      final command = TuiCommand<int>(action: (_) => completer.future);
+      final harness = TuiHarness(size: const nocterm.Size(40, 6));
+      await harness.mount(
+        CommandBuilder<int>(command: command, builder: _stateLabel),
+      );
+      final running = command.run();
+      await harness.pumpAndSettle();
+      harness.dispose();
+
+      // No listener is left behind, so settling the command after the widget
+      // is gone does not throw from a disposed state.
+      completer.complete(1);
+      await running;
+      expect(command.state, const CommandSuccess<int>(1));
+    });
+  });
+}
