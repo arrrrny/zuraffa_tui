@@ -46,3 +46,9 @@ export 'package:zuraffa_tui/src/input/display_cells.dart'
     show CellPosition, DisplayCells;
 export 'package:zuraffa_tui/src/widgets/mouse_target.dart'
     show MouseTarget, WheelDirection;
+
+// Footer widgets (issue #9): status line and context key hints.
+export 'package:zuraffa_tui/src/widgets/key_hint_bar.dart'
+    show KeyHintBar, KeyHintEntry;
+export 'package:zuraffa_tui/src/widgets/status_bar.dart'
+    show StatusBar, StatusItem, TuiSeverity;

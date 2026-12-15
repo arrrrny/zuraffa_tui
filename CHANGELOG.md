@@ -1,5 +1,16 @@
 ## Unreleased
 
+Footer widgets (issue #9):
+- Add `StatusBar`: left / centre / right slots painted with the theme's
+  severity colors, clipped by display width (the right slot keeps the tail),
+  with a `compact` mode that packs the centre slot against the left one and a
+  `NO_COLOR` degradation that keeps terminal emphasis.
+- Add `KeyHintBar`: `(keys, label)` pairs rendered as `[a] assign`, clipped
+  from the right with an overflow marker instead of wrapping.
+- Add `ContextKeyHints`: merges a screen's bindings with the active overlay's
+  (overlay first, shadowing the screen) so the hint bar matches the live key
+  map; `ContextKeyHints.fromKeyMap` reads it off a `KeyMap`'s active scopes.
+
 Periodic refresh ticker (issue #17):
 - Add `Ticker`: a drift-free periodic ticker on an injectable clock, pausable
   through `enabled` (one catch-up tick on resume) and cancelled by
