@@ -1,5 +1,17 @@
 ## Unreleased
 
+App config and file logging (issue #24):
+- Add `TuiConfig`: runtime knobs resolved from CLI args > environment >
+  optional JSON/TOML file > defaults, with typed accessors, `resolveTheme()`
+  and a `--help` renderer (`--pool-url`, `--token-source`,
+  `--refresh-period`, `--theme`, `--log-level`, `--log-file`, `--config`).
+- Add `TuiLog`: leveled (debug/info/warn/error) file logger with size-based
+  rotation that never writes to the terminal. Default path:
+  `~/.zuraffa_tui/logs/zuraffa_tui.log`.
+- `ZuraffaTui.run(..., config: ...)` installs the logger, publishes the config
+  and logger on the `ZfaContext` metadata (`context.tuiConfig` /
+  `context.tuiLog`), and answers `--help` before booting the terminal.
+
 v8 kernel migration (issue #4) — **BREAKING**:
 - Depend on `zuraffa_core: ^8.0.0-dev.33`; drop `zuraffa` and `get_it`.
 - Removed the `zuraffa_tui` executable and four public exports

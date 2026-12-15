@@ -60,6 +60,40 @@ final module = TuiModule(
 );
 ```
 
+## Configuration and logging
+
+A TUI owns the alternate screen, so diagnostics must not go to the terminal
+and runtime knobs must not be baked into code. `TuiConfig` resolves them from
+four sources, in descending precedence: CLI args > environment > an optional
+JSON/TOML file > defaults.
+
+```dart
+Future<void> main(List<String> args) async {
+  final config = TuiConfig.load(args: args);
+  if (config.helpRequested) {
+    print(config.renderHelp());
+    return;
+  }
+  await ZuraffaTui.run(const HelloScreen(), config: config);
+}
+```
+
+| Flag | Environment | Default |
+| --- | --- | --- |
+| `--pool-url` | `ZURAFFA_TUI_POOL_URL` | `http://127.0.0.1:8888` |
+| `--token-source` | `ZURAFFA_TUI_TOKEN_SOURCE` | `env` |
+| `--refresh-period` | `ZURAFFA_TUI_REFRESH_PERIOD` | `1s` |
+| `--theme` | `ZURAFFA_TUI_THEME` | `default` |
+| `--log-level` | `ZURAFFA_TUI_LOG_LEVEL` | `info` |
+| `--log-file` | `ZURAFFA_TUI_LOG_FILE` | `~/.zuraffa_tui/logs/zuraffa_tui.log` |
+| `--config` | `ZURAFFA_TUI_CONFIG` | (none) |
+
+`ZuraffaTui.run(..., config: ...)` installs a `TuiLog` writing to
+`--log-file` (default `~/.zuraffa_tui/logs/zuraffa_tui.log`, rotated by size
+keeping the newest `maxFiles` files) and publishes both the config and the
+logger on the `ZfaContext` metadata: read them with `context.tuiConfig` and
+`context.tuiLog`. The logger never writes to stdout/stderr.
+
 ## Development
 
 ```sh
