@@ -46,7 +46,8 @@ class HttpBackoff {
     this.multiplier = 2,
     this.jitter = 0.5,
     math.Random? random,
-  }) : _random = random ?? math.Random();
+  }) : assert(jitter >= 0 && jitter <= 1, 'jitter must be in [0, 1]'),
+       _random = random ?? math.Random();
 
   /// The delay before the first retry.
   final Duration initialDelay;
@@ -274,9 +275,10 @@ class HttpStreamSource<T> extends Stream<T> {
 
   Map<String, String> _requestHeaders() => <String, String>{
     if (pollInterval == null) 'Accept': 'text/event-stream',
-    ...headers,
-    if (_lastEventId != null && _lastEventId!.isNotEmpty)
+    if (pollInterval == null && _lastEventId != null && _lastEventId!.isNotEmpty)
       'Last-Event-ID': _lastEventId!,
+    // Caller headers are spread last so they override the defaults above.
+    ...headers,
   };
 
   Future<void> _attempt() async {
@@ -286,6 +288,10 @@ class HttpStreamSource<T> extends Stream<T> {
     try {
       response = await transport.get(uri, headers: _requestHeaders());
       if (_cancelled || _closed) {
+        // The response body was never listened to or cancelled, so a
+        // transport whose close() is a no-op (the dart:io one) would leak
+        // the socket: cancel the body first, then close.
+        await response.body.listen(null).cancel();
         await response.close();
         return;
       }
@@ -304,7 +310,9 @@ class HttpStreamSource<T> extends Stream<T> {
         return;
       }
 
-      _failures = 0;
+      // Do not reset _failures here: a 2xx that closes without delivering
+      // anything must still count toward maxAttempts. The reset happens once
+      // the connection actually delivers (an SSE event, a polled body).
       _response = response;
       _setStatus(HttpStreamStatus.live);
 
@@ -355,6 +363,8 @@ class HttpStreamSource<T> extends Stream<T> {
 
     try {
       await done.future;
+      // The poll delivered a complete body: this connection succeeded.
+      _failures = 0;
     } catch (error, stackTrace) {
       if (_cancelled || _closed) return;
       await response.close();
@@ -410,6 +420,8 @@ class HttpStreamSource<T> extends Stream<T> {
     if (_data.isEmpty) return;
     final payload = _data.join('\n');
     _data.clear();
+    // A delivered event proves the connection works: reset the retry count.
+    _failures = 0;
     if (_cancelled || _closed) return;
     try {
       _controller.add(decode(payload));
@@ -422,8 +434,13 @@ class HttpStreamSource<T> extends Stream<T> {
 
   void _onConnectionLost(Object error, StackTrace stackTrace) {
     if (_cancelled || _closed) return;
+    // The stream ended mid-event: the SSE spec discards pending data, and a
+    // kept buffer would be joined into the next connection's first event.
+    _data.clear();
     _bodySubscription = null;
+    final response = _response;
     _response = null;
+    unawaited(response?.close() ?? Future<void>.value());
     _scheduleRetry(error, stackTrace);
   }
 
