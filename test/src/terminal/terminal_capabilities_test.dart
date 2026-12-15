@@ -65,6 +65,15 @@ void main() {
       );
     });
 
+    test('Apple Terminal is not advertised as OSC 52-capable', () {
+      final caps = detect({
+        'TERM_PROGRAM': 'Apple_Terminal',
+        'TERM': 'xterm-256color',
+      });
+      expect(caps.clipboard, isFalse);
+      expect(caps.hyperlinks, isFalse);
+    });
+
     test('tmux keeps the OSC 52 clipboard available', () {
       final caps = detect({
         'TERM': 'screen-256color',

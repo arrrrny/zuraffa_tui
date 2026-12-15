@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:nocterm/nocterm.dart' as nocterm;
 import 'package:test/test.dart';
 
@@ -39,7 +41,7 @@ void main() {
   LinkText link({
     bool focused = true,
     TerminalCapabilities? capabilities = _supported,
-    void Function(String text)? copy,
+    FutureOr<void> Function(String text)? copy,
     void Function(Object error, StackTrace stackTrace)? onError,
   }) => LinkText(
     url: 'https://example.com/x',
@@ -92,6 +94,41 @@ void main() {
       expect(copied, isEmpty);
     });
 
+    test('defaults to unfocused so a second link stays reachable', () async {
+      final tester = await pump(
+        LinkText(
+          url: 'https://example.com/x',
+          opener: opener,
+          copy: copied.add,
+          capabilities: _supported,
+        ),
+      );
+      await tester.sendKey(nocterm.LogicalKey.keyO);
+      await tester.sendKey(nocterm.LogicalKey.keyY);
+      await tester.pump();
+      expect(opener.opened, isEmpty);
+      expect(copied, isEmpty);
+    });
+
+    test('modified keys do not open or yank', () async {
+      final tester = await pump(link());
+      await tester.sendKeyEvent(
+        const nocterm.KeyboardEvent(
+          logicalKey: nocterm.LogicalKey.keyO,
+          modifiers: nocterm.ModifierKeys(ctrl: true),
+        ),
+      );
+      await tester.sendKeyEvent(
+        const nocterm.KeyboardEvent(
+          logicalKey: nocterm.LogicalKey.keyY,
+          modifiers: nocterm.ModifierKeys(alt: true),
+        ),
+      );
+      await tester.pump();
+      expect(opener.opened, isEmpty);
+      expect(copied, isEmpty);
+    });
+
     test('a clipboard fallback error is surfaced through onError', () async {
       final errors = <Object>[];
       final tester = await pump(
@@ -103,6 +140,23 @@ void main() {
       await tester.sendKey(nocterm.LogicalKey.keyY);
       expect(errors, [isA<TuiClipboardException>()]);
     });
+
+    test(
+      'an asynchronous clipboard error is surfaced through onError',
+      () async {
+        final errors = <Object>[];
+        final tester = await pump(
+          link(
+            copy: (_) async =>
+                throw const TuiClipboardException('flush failed'),
+            onError: (error, _) => errors.add(error),
+          ),
+        );
+        await tester.sendKey(nocterm.LogicalKey.keyY);
+        await tester.pump();
+        expect(errors, [isA<TuiClipboardException>()]);
+      },
+    );
 
     test('hyperlink is the OSC 8 string when supported', () {
       expect(link().hyperlink, startsWith('\x1b]8;;https://example.com/x'));

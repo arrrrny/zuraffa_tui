@@ -87,25 +87,24 @@ class TerminalCapabilities {
   ///
   /// tmux / screen are included: both forward the sequence when
   /// `set-clipboard` is on, and an SSH session is included because the
-  /// clipboard belongs to the terminal on the other end.
+  /// clipboard belongs to the terminal on the other end. `Apple_Terminal` is
+  /// deliberately absent: Terminal.app implements neither OSC 52 nor OSC 8,
+  /// so advertising it would swallow the yank silently instead of raising
+  /// the fallback error.
   static bool _supportsOsc52(Map<String, String> env) {
     final term = env['TERM'] ?? '';
     final termProgram = env['TERM_PROGRAM'] ?? '';
 
+    // Terminal.app announces TERM=xterm-256color but implements no OSC 52,
+    // so the explicit denial wins over every positive heuristic below.
+    if (termProgram == 'Apple_Terminal') return false;
     if (env.containsKey('TMUX') || env.containsKey('STY')) return true;
     if (env.containsKey('WT_SESSION')) return true;
     if (env.containsKey('SSH_CONNECTION') || env.containsKey('SSH_TTY')) {
       return true;
     }
 
-    const programs = {
-      'iTerm.app',
-      'WezTerm',
-      'Apple_Terminal',
-      'vscode',
-      'Hyper',
-      'ghostty',
-    };
+    const programs = {'iTerm.app', 'WezTerm', 'vscode', 'Hyper', 'ghostty'};
     if (programs.contains(termProgram)) return true;
 
     const terms = {

@@ -29,7 +29,7 @@ class LinkText extends nocterm.StatelessComponent {
     super.key,
     required this.url,
     this.label,
-    this.focused = true,
+    this.focused = false,
     this.opener = const ProcessUrlOpener(),
     this.copy = copyToClipboard,
     this.capabilities,
@@ -43,13 +43,18 @@ class LinkText extends nocterm.StatelessComponent {
   final String? label;
 
   /// Whether the link owns the `o` / `y` keys.
+  ///
+  /// Defaults to `false`: nocterm dispatches a key depth-first to the first
+  /// focused `Focusable` that handles it, so two links on screen would let
+  /// the first in tree order swallow every key. The screen marks the active
+  /// link (and sets this) instead.
   final bool focused;
 
   /// The URL opener, the platform process opener by default.
   final UrlOpener opener;
 
   /// The clipboard side effect, [copyToClipboard] by default.
-  final void Function(String text) copy;
+  final FutureOr<void> Function(String text) copy;
 
   /// Terminal capabilities; detected when omitted.
   final TerminalCapabilities? capabilities;
@@ -70,12 +75,14 @@ class LinkText extends nocterm.StatelessComponent {
   }
 
   bool _onKey(nocterm.KeyboardEvent event) {
+    final modifiers = event.modifiers;
+    if (modifiers.ctrl || modifiers.alt || modifiers.meta) return false;
     if (event.logicalKey == nocterm.LogicalKey.keyO) {
       unawaited(_open());
       return true;
     }
     if (event.logicalKey == nocterm.LogicalKey.keyY) {
-      _copy();
+      unawaited(_copy());
       return true;
     }
     return false;
@@ -89,9 +96,9 @@ class LinkText extends nocterm.StatelessComponent {
     }
   }
 
-  void _copy() {
+  Future<void> _copy() async {
     try {
-      copy(url);
+      await copy(url);
     } catch (error, stackTrace) {
       onError?.call(error, stackTrace);
     }

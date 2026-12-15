@@ -16,9 +16,9 @@ abstract interface class UrlOpener {
 /// Returns the full argv, executable first:
 ///
 /// * macOS: `open <url>`
-/// * Windows: `cmd /c start "" <url>` — `start` is a cmd builtin, and the
-///   empty quoted argument keeps `start` from treating the URL as a window
-///   title.
+/// * Windows: `explorer.exe <url>` — no shell in between: `cmd /c start`
+///   would re-parse `&`, `|`, `^` or `>` inside the URL as command
+///   separators, and a URL can come from untrusted rendered content.
 /// * everything else (Linux, BSD, …): `xdg-open <url>`
 List<String> openerCommand(String url, {String? operatingSystem}) {
   final os = operatingSystem ?? Platform.operatingSystem;
@@ -26,7 +26,7 @@ List<String> openerCommand(String url, {String? operatingSystem}) {
     case 'macos':
       return ['open', url];
     case 'windows':
-      return ['cmd', '/c', 'start', '', url];
+      return ['explorer.exe', url];
     default:
       return ['xdg-open', url];
   }
@@ -49,6 +49,10 @@ class ProcessUrlOpener implements UrlOpener {
 
   @override
   Future<void> open(String url) {
+    final scheme = Uri.tryParse(url)?.scheme.toLowerCase();
+    if (scheme != 'http' && scheme != 'https') {
+      throw ArgumentError.value(url, 'url', 'only http(s) URLs can be opened');
+    }
     final command = openerCommand(url, operatingSystem: operatingSystem);
     return start(command.first, command.sublist(1));
   }

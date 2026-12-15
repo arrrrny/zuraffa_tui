@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -21,15 +22,26 @@ class TuiClipboardException extends TuiException {
   const TuiClipboardException(super.message, {super.cause});
 }
 
+/// The OSC 52 selections: `c` clipboard, `p` primary, `s` selection and the
+/// cut buffers `0`-`7`. Anything else would restructure the sequence (a `;`
+/// splits the header), so [target] is rejected instead of interpolated.
+String _checkedTarget(String target) {
+  if (RegExp(r'^[cps0-7]$').hasMatch(target)) return target;
+  throw ArgumentError.value(target, 'target', 'must be c, p, s or 0-7');
+}
+
 /// The OSC 52 sequence that copies [text] to the [target] selection
 /// (`c` clipboard, `p` primary):
 ///
 /// ```
 /// ESC ] 52 ; <target> ; <base64(utf8(text))> ST
 /// ```
+///
+/// [target] must be one of the OSC 52 selections (`c`, `p`, `s`, `0`-`7`);
+/// anything else throws an [ArgumentError].
 String osc52Sequence(String text, {String target = 'c'}) =>
     '$_osc'
-    '52;$target;${base64Encode(utf8.encode(text))}$_st';
+    '52;${_checkedTarget(target)};${base64Encode(utf8.encode(text))}$_st';
 
 /// Copies [text] to the terminal clipboard over OSC 52.
 ///
@@ -40,15 +52,19 @@ String osc52Sequence(String text, {String target = 'c'}) =>
 /// terminal; a failing sink is rethrown as a [TuiClipboardException]
 /// carrying the cause.
 ///
+/// The returned future completes once the sink has drained, so a caller
+/// that exits immediately can await it instead of losing the sequence. The
+/// default stdout sink awaits `stdout.flush()`.
+///
 /// Inside a running nocterm app prefer
 /// `TerminalBinding.instance.terminal.writeClipboardCopy(text)`, which
 /// queues the sequence with the next frame instead of writing to stdout
 /// mid-frame; this helper is the standalone / raw-output path.
-void copyToClipboard(
+Future<void> copyToClipboard(
   String text, {
-  void Function(String sequence)? write,
+  FutureOr<void> Function(String sequence)? write,
   TerminalCapabilities? capabilities,
-}) {
+}) async {
   final caps = capabilities ?? TerminalCapabilities.detect();
   if (!caps.clipboard) {
     throw const TuiClipboardException(
@@ -59,7 +75,7 @@ void copyToClipboard(
   }
   final sequence = osc52Sequence(text);
   try {
-    (write ?? _writeToStdout)(sequence);
+    await (write ?? _writeToStdout)(sequence);
   } catch (error) {
     throw TuiClipboardException(
       'Writing the OSC 52 clipboard sequence failed.',
@@ -68,7 +84,7 @@ void copyToClipboard(
   }
 }
 
-void _writeToStdout(String sequence) {
+Future<void> _writeToStdout(String sequence) async {
   stdout.write(sequence);
-  stdout.flush();
+  await stdout.flush();
 }

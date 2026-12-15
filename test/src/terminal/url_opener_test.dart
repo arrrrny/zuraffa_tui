@@ -19,18 +19,37 @@ void main() {
       ]);
     });
 
-    test('Windows goes through cmd /c start with an empty window title', () {
+    test('Windows hands the URL to explorer without a shell', () {
       expect(openerCommand('https://x.dev', operatingSystem: 'windows'), [
-        'cmd',
-        '/c',
-        'start',
-        '',
+        'explorer.exe',
         'https://x.dev',
       ]);
+    });
+
+    test('Windows keeps cmd metacharacters inside the URL argument', () {
+      final argv = openerCommand(
+        'https://evil/?x&calc.exe',
+        operatingSystem: 'windows',
+      );
+      expect(argv, ['explorer.exe', 'https://evil/?x&calc.exe']);
     });
   });
 
   group('ProcessUrlOpener (issue #21)', () {
+    test('rejects a non-http(s) scheme before launching anything', () async {
+      final launched = <List<String>>[];
+      final opener = ProcessUrlOpener(
+        operatingSystem: 'linux',
+        start: (executable, arguments) async {
+          launched.add([executable, ...arguments]);
+        },
+      );
+
+      expect(() => opener.open('file:///etc/passwd'), throwsArgumentError);
+      expect(() => opener.open('javascript:alert(1)'), throwsArgumentError);
+      expect(launched, isEmpty);
+    });
+
     test('starts the platform opener with the URL (fake launcher)', () async {
       final launched = <List<String>>[];
       final opener = ProcessUrlOpener(

@@ -42,5 +42,12 @@ void main() {
         'https://example.com/',
       );
     });
+
+    test('strips C1 controls (8-bit ST) as well', () {
+      expect(
+        osc8('https://example.com/\u009c', 'x\u0085', capabilities: _supported),
+        '\x1b]8;;https://example.com/\x1b\\x\x1b]8;;\x1b\\',
+      );
+    });
   });
 }

@@ -14,8 +14,12 @@ import 'terminal_capabilities.dart';
 const String _osc = '\x1b]';
 const String _st = '\x1b\\';
 
-/// Control characters (C0 and DEL) an OSC payload must never carry.
-final RegExp _controlCharacters = RegExp(r'[\x00-\x1f\x7f]');
+/// Control characters an OSC payload must never carry: C0, DEL and C1.
+///
+/// C1 matters even though UTF-8 terminals do not interpret it: U+009C is the
+/// 8-bit form of `ST`, so on a terminal not in UTF-8 mode it terminates the
+/// sequence early.
+final RegExp _controlCharacters = RegExp(r'[\x00-\x1f\x7f-\x9f]');
 
 /// Renders [text] as an OSC 8 hyperlink to [url] when the terminal supports
 /// hyperlinks, and returns the URL as plain text otherwise.
