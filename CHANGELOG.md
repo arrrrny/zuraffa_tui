@@ -1,5 +1,13 @@
 ## Unreleased
 
+- `TuiEntry` CLI entry scaffold (#25): `-h` / `--help` / `--version` work off a
+  TTY, a piped stdout is refused with an actionable message and a non-zero
+  exit, SIGINT / SIGTERM shut down cooperatively (final frame flush, tracked
+  writes settled or reported, terminal restored, exit 0), and an uncaught
+  error restores the terminal and exits non-zero. Configured through
+  `TuiEntryConfig`; the terminal / output / signal / runner seams are
+  injectable.
+
 App config and file logging (issue #24):
 - Add `TuiConfig`: runtime knobs resolved from CLI args > environment >
   optional JSON/TOML file > defaults, with typed accessors, `resolveTheme()`
