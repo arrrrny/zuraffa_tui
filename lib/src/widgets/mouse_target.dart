@@ -3,7 +3,7 @@ import 'package:nocterm/nocterm.dart' as nocterm;
 import 'package:zuraffa_tui/src/input/display_cells.dart';
 
 /// The direction a wheel event scrolls.
-enum WheelDirection { up, down, left, right }
+enum WheelDirection { up, down }
 
 /// A hit-test wrapper that turns mouse events over [child] into
 /// [onClick] / [onDoubleClick] / [onScroll] callbacks (issue #20).
@@ -25,6 +25,7 @@ class MouseTarget extends nocterm.StatefulComponent {
     this.onScroll,
     this.doubleClickTimeout = const Duration(milliseconds: 300),
     this.clickSlop = 1,
+    this.clock = DateTime.now,
   });
 
   /// The hit region: the wrapper is exactly as large as this child.
@@ -45,6 +46,10 @@ class MouseTarget extends nocterm.StatefulComponent {
 
   /// How many cells a press and release may drift apart and still be a click.
   final int clickSlop;
+
+  /// The time source double-click detection reads. Tests inject a controlled
+  /// clock instead of depending on real elapsed time between taps.
+  final DateTime Function() clock;
 
   @override
   nocterm.State<MouseTarget> createState() => _MouseTargetState();
@@ -88,7 +93,7 @@ class _MouseTargetState extends nocterm.State<MouseTarget> {
       return;
     }
 
-    final now = DateTime.now();
+    final now = component.clock();
     final lastTime = _lastClickTime;
     final lastPosition = _lastClickPosition;
     final isDouble =

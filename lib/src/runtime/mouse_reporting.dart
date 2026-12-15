@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:nocterm/nocterm.dart' as nocterm;
 
@@ -46,19 +47,36 @@ class MouseReportingBackend implements nocterm.TerminalBackend {
   /// Whether mouse-enable sequences reach the terminal.
   final bool enabled;
 
+  /// Whether nocterm would attach to a shell-mode socket for this process,
+  /// using the same probe nocterm's `runApp` uses.
+  static bool shellModeAvailable() {
+    final handle = File(nocterm.getShellHandlePath());
+    if (!handle.existsSync()) return false;
+    final socketPath = handle.readAsStringSync().trim();
+    return socketPath.isNotEmpty && File(socketPath).existsSync();
+  }
+
   /// The backend [ZuraffaTui.run] hands nocterm for [mouseEnabled]: `null`
-  /// (nocterm's own default backend) when mouse reporting is on, otherwise a
-  /// gated stdio backend.
+  /// (nocterm's own selection) when mouse reporting is on, otherwise a gated
+  /// stdio backend.
   ///
-  /// Gating requires owning the terminal stream, so when mouse is off the
-  /// runtime uses [stdio] (default [nocterm.StdioBackend]) instead of
-  /// nocterm's shell mode / socket backend.
+  /// nocterm's `runApp` treats ANY non-null backend as "not shell mode", so
+  /// the gate never overrides its selection while a shell-mode socket is
+  /// present ([shellModeAvailable]): there is nothing to gate on that path,
+  /// and taking it over would silently downgrade a shell-mode app to stdio.
+  /// [shellModeProbe] is injectable for tests.
   static nocterm.TerminalBackend? forRuntime({
     required bool mouseEnabled,
     nocterm.TerminalBackend? stdio,
-  }) => mouseEnabled
-      ? null
-      : MouseReportingBackend(stdio ?? nocterm.StdioBackend(), enabled: false);
+    bool Function()? shellModeProbe,
+  }) {
+    if (mouseEnabled) return null;
+    if ((shellModeProbe ?? shellModeAvailable)()) return null;
+    return MouseReportingBackend(
+      stdio ?? nocterm.StdioBackend(),
+      enabled: false,
+    );
+  }
 
   @override
   void writeRaw(String data) {

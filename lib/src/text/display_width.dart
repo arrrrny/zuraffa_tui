@@ -6,9 +6,12 @@
 /// `String.length` therefore misaligns every column that contains a CJK title
 /// or an emoji.
 ///
-/// [displayWidth] counts cells; [clip] / [pad] / [fit] / [wrap] are the
-/// layout operations built on it. [clip] and [fit] never split a wide
-/// character: if it does not fit whole, it is dropped.
+/// [displayWidth] counts cells; [displayUnits] exposes the unit walker every
+/// measurement is built on, so cell arithmetic elsewhere (mouse hit testing)
+/// derives from this one table instead of keeping a parallel one;
+/// [clip] / [pad] / [fit] / [wrap] are the layout operations built on it.
+/// [clip] and [fit] never split a wide character: if it does not fit whole,
+/// it is dropped.
 library;
 
 /// The number of terminal cells [text] occupies.
@@ -18,7 +21,7 @@ library;
 /// emoji characters count as two; everything else as one.
 int displayWidth(String text) {
   var width = 0;
-  for (final unit in _units(text)) {
+  for (final unit in displayUnits(text)) {
     width += unit.width;
   }
   return width;
@@ -33,7 +36,7 @@ String clip(String text, int width) {
   if (width <= 0) return '';
   final buffer = StringBuffer();
   var used = 0;
-  for (final unit in _units(text)) {
+  for (final unit in displayUnits(text)) {
     if (used + unit.width > width) break;
     buffer.write(unit.text);
     used += unit.width;
@@ -111,17 +114,21 @@ List<String> wrap(String text, int width) {
 }
 
 /// One display unit: the text it contributes and the cells it occupies.
-class _Unit {
-  const _Unit(this.text, this.width);
+class DisplayUnit {
+  const DisplayUnit(this.text, this.width);
 
+  /// The source text of this unit (a rune, a grapheme continuation, or an
+  /// ANSI escape sequence).
   final String text;
+
+  /// The terminal cells this unit paints.
   final int width;
 }
 
 /// Splits [text] into display units, folding zero-width characters into the
 /// preceding cluster (combining marks, ZWJ emoji sequences, regional-indicator
 /// flag pairs) and treating ANSI escape sequences as zero-width units.
-Iterable<_Unit> _units(String text) sync* {
+Iterable<DisplayUnit> displayUnits(String text) sync* {
   var index = 0;
   var joinNext = false;
   var previousWasRegional = false;
@@ -132,7 +139,7 @@ Iterable<_Unit> _units(String text) sync* {
     // ANSI escape sequence: zero width, kept verbatim.
     if (unit == 0x1B) {
       final end = _escapeEnd(text, index);
-      yield _Unit(text.substring(index, end), 0);
+      yield DisplayUnit(text.substring(index, end), 0);
       index = end;
       continue;
     }
@@ -144,29 +151,29 @@ Iterable<_Unit> _units(String text) sync* {
 
     if (_isZeroWidth(rune)) {
       if (rune == 0x200D) joinNext = true;
-      yield _Unit(char, 0);
+      yield DisplayUnit(char, 0);
       continue;
     }
 
     if (_isRegionalIndicator(rune)) {
       if (previousWasRegional) {
         previousWasRegional = false;
-        yield _Unit(char, 0);
+        yield DisplayUnit(char, 0);
         continue;
       }
       previousWasRegional = true;
-      yield _Unit(char, 2);
+      yield DisplayUnit(char, 2);
       continue;
     }
     previousWasRegional = false;
 
     if (joinNext) {
       joinNext = false;
-      yield _Unit(char, 0);
+      yield DisplayUnit(char, 0);
       continue;
     }
 
-    yield _Unit(char, _isWide(rune) ? 2 : 1);
+    yield DisplayUnit(char, _isWide(rune) ? 2 : 1);
   }
 }
 

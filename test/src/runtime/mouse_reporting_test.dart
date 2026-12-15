@@ -107,8 +107,34 @@ void main() {
       final gated = MouseReportingBackend.forRuntime(
         mouseEnabled: false,
         stdio: _RecordingBackend(),
+        shellModeProbe: () => false,
       );
       expect(gated, isA<MouseReportingBackend>());
+    });
+
+    test('forRuntime never overrides nocterm\'s shell-mode selection', () {
+      expect(
+        MouseReportingBackend.forRuntime(
+          mouseEnabled: false,
+          stdio: _RecordingBackend(),
+          shellModeProbe: () => true,
+        ),
+        isNull,
+      );
+    });
+
+    test('forRuntime wraps the supplied backend, which receives the writes', () {
+      final inner = _RecordingBackend();
+      final gated = MouseReportingBackend.forRuntime(
+        mouseEnabled: false,
+        stdio: inner,
+        shellModeProbe: () => false,
+      )!;
+
+      gated.writeRaw('frame');
+      gated.writeRaw(MouseReporting.enable);
+
+      expect(inner.writes.join(), 'frame');
     });
   });
 }

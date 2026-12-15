@@ -1,6 +1,7 @@
 import 'package:nocterm/nocterm.dart' as nocterm;
 import 'package:test/test.dart';
 import 'package:zuraffa_tui/src/input/display_cells.dart';
+import 'package:zuraffa_tui/src/text/display_width.dart';
 
 void main() {
   group('DisplayCells.width', () {
@@ -20,6 +21,23 @@ void main() {
 
     test('counts a combining mark as zero cells', () {
       expect(DisplayCells.width('e\u0301'), 1);
+    });
+  });
+
+  group('DisplayCells derives from displayWidth', () {
+    test('coloured text measures and indexes like layout does', () {
+      const text = '\x1B[31mhi\x1B[0m';
+
+      expect(DisplayCells.width(text), displayWidth(text));
+      expect(DisplayCells.width(text), 2);
+      expect(DisplayCells.charIndexAt(text, 1), 6); // the 'i'
+    });
+
+    test('a ZWJ emoji family measures like layout does', () {
+      const text = '👨\u200d👩\u200d👧';
+
+      expect(DisplayCells.width(text), displayWidth(text));
+      expect(DisplayCells.width(text), 2);
     });
   });
 

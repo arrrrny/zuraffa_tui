@@ -15,6 +15,7 @@ Future<
 _pump({
   bool withDoubleClick = true,
   Duration doubleClickTimeout = const Duration(milliseconds: 300),
+  DateTime Function()? clock,
 }) async {
   final tester = await nocterm.NoctermTester.create(
     size: const nocterm.Size(20, 5),
@@ -36,6 +37,7 @@ _pump({
           onDoubleClick: withDoubleClick ? doubles.add : null,
           onScroll: scrolls.add,
           doubleClickTimeout: doubleClickTimeout,
+          clock: clock ?? DateTime.now,
           child: const nocterm.SizedBox(
             width: 10,
             height: 3,
@@ -62,9 +64,11 @@ void main() {
     });
 
     test('a second click inside the window is a double click', () async {
-      final harness = await _pump();
+      var now = DateTime(2026);
+      final harness = await _pump(clock: () => now);
 
       await harness.tester.tap(4, 2);
+      now = now.add(const Duration(milliseconds: 100));
       await harness.tester.tap(4, 2);
 
       // The first click selects; the second one completes the double click
@@ -76,9 +80,11 @@ void main() {
     test(
       'a click outside the double-click window stays a single click',
       () async {
-        final harness = await _pump(doubleClickTimeout: Duration.zero);
+        var now = DateTime(2026);
+        final harness = await _pump(clock: () => now);
 
         await harness.tester.tap(1, 1);
+        now = now.add(const Duration(milliseconds: 301));
         await harness.tester.tap(1, 1);
 
         expect(harness.clicks, hasLength(2));
