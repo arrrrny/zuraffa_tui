@@ -19,14 +19,14 @@ class OverlayEntry {
   /// * [onKey] is the entry's fallback key handler, run after its focused
   ///   descendants.
   /// * [dismissOnEscape] makes Escape pop this entry (default `true`).
-  /// * [absorbKeys] stops unhandled keys from reaching lower entries and the
-  ///   screen underneath (default `true`) — the modal behaviour.
+  ///
+  /// The entry is modal: unhandled keys never reach lower entries or the
+  /// screen underneath.
   OverlayEntry({
     required this.component,
     this.onDismiss,
     this.onKey,
     this.dismissOnEscape = true,
-    this.absorbKeys = true,
   });
 
   /// The overlay content.
@@ -40,9 +40,6 @@ class OverlayEntry {
 
   /// Whether Escape pops this entry.
   final bool dismissOnEscape;
-
-  /// Whether unhandled keys are swallowed instead of reaching lower layers.
-  final bool absorbKeys;
 }
 
 /// Owns an [OverlayHost]'s stack of overlays.
@@ -96,14 +93,12 @@ class OverlayHostController {
     nocterm.VoidCallback? onDismiss,
     OverlayKeyHandler? onKey,
     bool dismissOnEscape = true,
-    bool absorbKeys = true,
   }) {
     final entry = OverlayEntry(
       component: component,
       onDismiss: onDismiss,
       onKey: onKey,
       dismissOnEscape: dismissOnEscape,
-      absorbKeys: absorbKeys,
     );
     _entries.add(entry);
     _notify();
@@ -234,7 +229,7 @@ class _OverlayHostState extends nocterm.State<OverlayHost> {
 
   void _dismiss(OverlayEntry entry) {
     final controller = _controller;
-    if (!controller.entries.contains(entry)) return;
+    if (!identical(controller.top, entry)) return;
     controller.pop();
     entry.onDismiss?.call();
   }
@@ -257,23 +252,19 @@ class _OverlayHostState extends nocterm.State<OverlayHost> {
           child: component.child,
         ),
       ),
+      // Every entry is wrapped the same way so a push or pop never changes the
+      // widget type at a stack position: the slot below the top would be
+      // remounted (losing its State) if it flipped between wrapped and bare.
+      // Everything below the top entry is inert.
       for (var index = 0; index < entries.length; index++)
-        if (index == entries.length - 1)
-          _OverlayEntryHost(
+        nocterm.FocusScope(
+          blocking: index != entries.length - 1,
+          child: _OverlayEntryHost(
             entry: entries[index],
-            isTop: true,
+            isTop: index == entries.length - 1,
             onDismiss: () => _dismiss(entries[index]),
-          )
-        else
-          // Everything below the top entry is inert.
-          nocterm.FocusScope(
-            blocking: true,
-            child: _OverlayEntryHost(
-              entry: entries[index],
-              isTop: false,
-              onDismiss: () => _dismiss(entries[index]),
-            ),
           ),
+        ),
     ];
 
     return _OverlayHostScope(
@@ -299,6 +290,12 @@ class _OverlayHostScope extends nocterm.InheritedComponent {
 /// terminal binding dispatches keyboard events depth-first in element order.
 /// Visiting the children in reverse makes the top overlay the first key
 /// target while keeping the paint order correct.
+///
+/// Note that [visitChildren] is the general element walk, not only the key
+/// dispatch seam: reversing it also reverses focus resolution
+/// (`_findFocusedRenderTextField` in the terminal binding), test-tree walks and
+/// debug dumps. Every consumer of this stack must therefore be order-tolerant
+/// in the top-first sense, or read a different traversal.
 class _KeyPriorityStack extends nocterm.Stack {
   const _KeyPriorityStack({super.children});
 
@@ -342,9 +339,9 @@ class _OverlayEntryHost extends nocterm.StatelessComponent {
           return true;
         }
         final handled = entry.onKey?.call(event) ?? false;
-        // A modal entry swallows whatever it did not handle, so nothing leaks
-        // to a lower overlay or to the screen underneath.
-        return handled || (isTop && entry.absorbKeys);
+        // The entry is modal: whatever it did not handle is swallowed, so
+        // nothing leaks to a lower overlay or to the screen underneath.
+        return handled || isTop;
       },
       child: entry.component,
     );
@@ -421,12 +418,15 @@ class _ConfirmDialogState extends nocterm.State<ConfirmDialog> {
   }
 
   void _activate(bool confirm) {
+    // Pop before invoking: a callback that pushes another overlay must keep
+    // that new entry on top instead of having it popped here.
+    final host = _host;
+    if (component.closeOnAction) host?.pop();
     if (confirm) {
       component.onConfirm?.call();
     } else {
       component.onCancel?.call();
     }
-    if (component.closeOnAction) _host?.pop();
   }
 
   nocterm.Component _button({

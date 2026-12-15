@@ -295,6 +295,30 @@ void main() {
       expect(controller.isOpen, isFalse);
     });
 
+    test('an action that pushes another overlay keeps it on top', () async {
+      await harness.mount(
+        OverlayHost(controller: controller, child: const nocterm.Text('bg')),
+      );
+
+      controller.push(
+        ConfirmDialog(
+          title: 'Continue?',
+          message: 'Then show progress.',
+          initiallyConfirmFocused: true,
+          onConfirm: () => controller.push(const nocterm.Text('progress')),
+        ),
+      );
+      await harness.pump();
+
+      await harness.press('enter');
+      await harness.pump();
+
+      // The dialog popped itself before the callback ran, so the overlay the
+      // callback pushed is still open instead of being popped in its place.
+      expect(controller.depth, 1);
+      expect(controller.top?.component, isA<nocterm.Text>());
+    });
+
     test('Escape dismisses the dialog as a cancel', () async {
       var cancelled = 0;
       await harness.mount(
