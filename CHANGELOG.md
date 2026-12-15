@@ -2,6 +2,18 @@
 
 - Documented the `equatable` 2 vs 3 conflict with `zuraffa_codegen` and the
   verified `dependency_overrides: equatable: ^3.0.0` workaround (#32).
+
+Mouse support (issue #20):
+- `--mouse` / `ZURAFFA_TUI_MOUSE` opts a TUI into terminal mouse reporting
+  (default off). When off, the runtime gates the mouse-enable escape sequences
+  so native text selection keeps working; restore sequences always pass, so
+  the terminal is left clean on exit.
+- `MouseTarget`: a hit-test wrapper with `onClick`, `onDoubleClick` and
+  `onScroll`; `CellPosition` / `DisplayCells` map terminal cells to characters,
+  wide characters included.
+- `SelectableList` selects a row on click and activates on double click;
+  `Table` reports row clicks and double clicks.
+
 - `TuiEntry` CLI entry scaffold (#25): `-h` / `--help` / `--version` work off a
   TTY, a piped stdout is refused with an actionable message and a non-zero
   exit, SIGINT / SIGTERM shut down cooperatively (final frame flush, tracked

@@ -40,3 +40,9 @@ export 'package:zuraffa_tui/src/widgets/sidebar_detail.dart' show SidebarDetail;
 
 // Terminal link / clipboard widget (issue #21).
 export 'package:zuraffa_tui/src/widgets/link_text.dart' show LinkText;
+
+// Mouse support (issue #20): a hit-test wrapper and display-cell coordinates.
+export 'package:zuraffa_tui/src/input/display_cells.dart'
+    show CellPosition, DisplayCells;
+export 'package:zuraffa_tui/src/widgets/mouse_target.dart'
+    show MouseTarget, WheelDirection;

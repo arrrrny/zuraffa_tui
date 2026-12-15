@@ -309,4 +309,69 @@ void main() {
       expect(text, contains('detail-for-selection'));
     });
   });
+
+  group('SelectableList mouse support (issue #20)', () {
+    test('clicking a row selects it', () async {
+      final tester = await nocterm.NoctermTester.create(
+        size: const nocterm.Size(30, 6),
+      );
+      addTearDown(tester.dispose);
+
+      await tester.pumpComponent(
+        const SelectableList(items: ['alpha', 'beta', 'gamma']),
+      );
+      await tester.pump();
+
+      // Tap the gamma row where it is painted: the list centers its rows.
+      final lines = tester.terminalState.getText().split('\n');
+      final gammaRow = lines.indexWhere((line) => line.contains('gamma'));
+      await tester.tap(lines[gammaRow].indexOf('gamma'), gammaRow);
+
+      final text = tester.terminalState.getText();
+      expect(text, contains('> gamma'));
+      expect(text, isNot(contains('> alpha')));
+    });
+
+    test('double-clicking a row activates it via onSelect', () async {
+      final tester = await nocterm.NoctermTester.create(
+        size: const nocterm.Size(30, 6),
+      );
+      addTearDown(tester.dispose);
+
+      final activated = <String>[];
+      await tester.pumpComponent(
+        SelectableList(
+          items: const ['alpha', 'beta', 'gamma'],
+          onSelect: activated.add,
+        ),
+      );
+      await tester.pump();
+
+      final lines = tester.terminalState.getText().split('\n');
+      final betaRow = lines.indexWhere((line) => line.contains('beta'));
+      final betaColumn = lines[betaRow].indexOf('beta');
+      await tester.tap(betaColumn, betaRow);
+      await tester.tap(betaColumn, betaRow);
+
+      expect(activated, ['beta']);
+    });
+
+    test('a wide-character row still occupies exactly one cell row', () async {
+      final tester = await nocterm.NoctermTester.create(
+        size: const nocterm.Size(30, 6),
+      );
+      addTearDown(tester.dispose);
+
+      await tester.pumpComponent(const SelectableList(items: ['日本語', 'beta']));
+      await tester.pump();
+
+      // 日本語 paints six cells but one row: the click on the beta row selects
+      // beta.
+      final lines = tester.terminalState.getText().split('\n');
+      final betaRow = lines.indexWhere((line) => line.contains('beta'));
+      await tester.tap(lines[betaRow].indexOf('beta'), betaRow);
+
+      expect(tester.terminalState.getText(), contains('> beta'));
+    });
+  });
 }

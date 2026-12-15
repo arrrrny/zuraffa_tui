@@ -8,6 +8,7 @@ import 'package:zuraffa_tui/src/core/component.dart';
 import 'package:zuraffa_tui/src/edge/tty_guard.dart';
 import 'package:zuraffa_tui/src/input/key_bindings.dart';
 import 'package:zuraffa_tui/src/logging/tui_log.dart';
+import 'package:zuraffa_tui/src/runtime/mouse_reporting.dart';
 import 'package:zuraffa_tui/src/theme/theme.dart';
 
 /// [ZfaContext.metadata] keys under which [ZuraffaTui.run] publishes the
@@ -126,7 +127,16 @@ class ZuraffaTui {
         theme: resolvedTheme,
         keys: resolvedKeys,
       );
-      await nocterm.runApp(wrapped, enableHotReload: false);
+      // Mouse reporting is opt-in (`--mouse` / ZURAFFA_TUI_MOUSE, issue #20).
+      // When it is off, gate the terminal's mouse-enable sequences so native
+      // text selection keeps working; the restore sequences always pass.
+      await nocterm.runApp(
+        wrapped,
+        enableHotReload: false,
+        backend: MouseReportingBackend.forRuntime(
+          mouseEnabled: config?.mouseEnabled ?? false,
+        ),
+      );
     } finally {
       log?.close();
     }
