@@ -68,6 +68,10 @@ export 'package:zuraffa_tui/src/widgets/log_viewer.dart'
 // Terminal link / clipboard widget (issue #21).
 export 'package:zuraffa_tui/src/widgets/link_text.dart' show LinkText;
 
+// Transient flash messages (issue #11).
+export 'package:zuraffa_tui/src/widgets/flash.dart'
+    show FlashController, FlashHost, FlashMessage, FlashSeverity;
+
 // Dependency / family tree navigation (issue #14).
 export 'package:zuraffa_tui/src/widgets/tree_view.dart'
     show TreeStatus, TreeView;
@@ -87,3 +91,12 @@ export 'package:zuraffa_tui/src/widgets/status_bar.dart'
 // Async command runtime (issue #15).
 export 'package:zuraffa_tui/src/widgets/command_builder.dart'
     show CommandBuilder;
+
+// Overlay / modal layer with focus trapping (issue #6).
+export 'package:zuraffa_tui/src/widgets/overlay_host.dart'
+    show
+        ConfirmDialog,
+        OverlayEntry,
+        OverlayHost,
+        OverlayHostController,
+        OverlayKeyHandler;

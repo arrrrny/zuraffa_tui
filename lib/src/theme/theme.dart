@@ -51,6 +51,21 @@ class TuiColor {
   /// Whether this token carries any color (as opposed to emphasis only).
   bool get hasColor => fg.isNotEmpty || bg.isNotEmpty;
 
+  /// Parses `#rrggbb` / `#rgb` into a packed RGB int, or `null` when invalid.
+  ///
+  /// This is the one hex parser in the library: [toAnsi] and widgets that
+  /// paint a token into a terminal style all go through it, so a fix (a
+  /// `#rgba` case, a trimmed `#`) reaches every caller.
+  static int? rgbOf(String value) {
+    var hex = value.trim();
+    if (hex.startsWith('#')) hex = hex.substring(1);
+    if (hex.length == 3) {
+      hex = hex.split('').map((char) => '$char$char').join();
+    }
+    if (hex.length != 6) return null;
+    return int.tryParse(hex, radix: 16);
+  }
+
   /// The SGR reset sequence.
   static const String reset = '\x1b[0m';
 
@@ -106,23 +121,13 @@ class TuiColor {
 }
 
 /// Parses `#rrggbb` / `#rgb` into a packed RGB int, or `null` when invalid.
-/// Parses a `#rrggbb` / `#rgb` color into its 24-bit RGB value.
 ///
-/// Returns `null` for an empty or malformed value. Shared by the theme's ANSI
-/// rendering and the nocterm style bridge so the accepted grammar lives in
-/// one place.
-int? parseHex(String value) {
-  var hex = value.trim();
-  if (hex.startsWith('#')) hex = hex.substring(1);
-  if (hex.length == 3) {
-    hex = hex.split('').map((char) => '$char$char').join();
-  }
-  if (hex.length != 6) return null;
-  return int.tryParse(hex, radix: 16);
-}
+/// Kept as the name the nocterm style bridge uses; the grammar itself lives
+/// in [TuiColor.rgbOf].
+int? parseHex(String value) => TuiColor.rgbOf(value);
 
 String _colorAnsi(String hex, TuiColorDepth depth, {required bool background}) {
-  final rgb = parseHex(hex);
+  final rgb = TuiColor.rgbOf(hex);
   if (rgb == null) return '';
   final r = (rgb >> 16) & 0xFF;
   final g = (rgb >> 8) & 0xFF;
