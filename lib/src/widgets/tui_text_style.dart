@@ -14,7 +14,9 @@ import '../theme/theme.dart';
 ///
 /// The foreground / background hex colors are dropped when the token carries
 /// none (a theme degraded by [ZuraffaTuiTheme.degrade]), while bold, dim,
-/// italic and reverse survive as terminal attributes.
+/// italic and reverse survive as terminal attributes. A [nocterm.TextStyle]
+/// carries a single font weight, so a token that is both bold and dim renders
+/// bold: bold is the stronger attribute and wins deliberately.
 nocterm.TextStyle tuiTextStyle(TuiColor token) => nocterm.TextStyle(
   color: tuiColor(token.fg),
   backgroundColor: tuiColor(token.bg),
@@ -30,14 +32,9 @@ nocterm.TextStyle tuiTextStyle(TuiColor token) => nocterm.TextStyle(
 /// Parses a `#rrggbb` / `#rgb` color into a nocterm [nocterm.Color].
 ///
 /// Returns `null` for an empty or malformed value, so a theme token with no
-/// color paints no color.
+/// color paints no color. The grammar itself is [parseHex], shared with the
+/// theme's ANSI rendering.
 nocterm.Color? tuiColor(String hex) {
-  var value = hex.trim();
-  if (value.startsWith('#')) value = value.substring(1);
-  if (value.length == 3) {
-    value = value.split('').map((char) => '$char$char').join();
-  }
-  if (value.length != 6) return null;
-  final rgb = int.tryParse(value, radix: 16);
+  final rgb = parseHex(hex);
   return rgb == null ? null : nocterm.Color(rgb);
 }

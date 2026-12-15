@@ -49,6 +49,20 @@ void main() {
       );
     });
 
+    test('follows KeyMap precedence when push order disagrees', () {
+      final map = KeyMap()
+        ..bind(KeyScope.board, 'j', 'task.next')
+        ..bind(KeyScope.app, 'j', 'app.next')
+        ..pushScope(KeyScope.board)
+        ..pushScope(KeyScope.app);
+
+      final hints = ContextKeyHints.fromKeyMap(map);
+
+      expect(map.actionFor('j'), 'task.next');
+      expect(hints.screen.keys, <String>['j']);
+      expect(hints.screen['j'], 'task.next');
+    });
+
     test('builds from a live KeyMap with the overlay layer first', () {
       final map = KeyMap()
         ..bind(KeyScope.board, 'j', 'task.next')

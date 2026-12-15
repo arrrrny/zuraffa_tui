@@ -26,16 +26,17 @@ class ContextKeyHints {
   });
 
   /// The hints of [keyMap]'s active scopes, split into the overlay layer and
-  /// the screen layer.
+  /// the screen layer, in [KeyMap.hints] precedence order (a sequence bound in
+  /// several scopes keeps the action of the most specific one).
   factory ContextKeyHints.fromKeyMap(
     KeyMap keyMap, {
     Map<String, String> labels = const {},
   }) {
     final screen = <String, String>{};
     final overlay = <String, String>{};
-    for (final scope in keyMap.activeScopes) {
-      final target = scope is OverlayKeyScope ? overlay : screen;
-      target.addAll(keyMap.bindingsFor(scope));
+    for (final hint in keyMap.hints()) {
+      final target = hint.scope is OverlayKeyScope ? overlay : screen;
+      target.putIfAbsent(hint.sequence, () => hint.action);
     }
     return ContextKeyHints(screen: screen, overlay: overlay, labels: labels);
   }

@@ -178,7 +178,7 @@ class StatusBar extends nocterm.StatelessComponent {
         ),
         nocterm.SizedBox(width: rightGap.toDouble()),
         _slot(
-          clip(rightText, shownRight),
+          clipTail(rightText, shownRight),
           _severityColor(theme, right?.severity ?? TuiSeverity.normal),
         ),
       ],

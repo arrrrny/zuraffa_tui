@@ -106,7 +106,12 @@ class TuiColor {
 }
 
 /// Parses `#rrggbb` / `#rgb` into a packed RGB int, or `null` when invalid.
-int? _parseHex(String value) {
+/// Parses a `#rrggbb` / `#rgb` color into its 24-bit RGB value.
+///
+/// Returns `null` for an empty or malformed value. Shared by the theme's ANSI
+/// rendering and the nocterm style bridge so the accepted grammar lives in
+/// one place.
+int? parseHex(String value) {
   var hex = value.trim();
   if (hex.startsWith('#')) hex = hex.substring(1);
   if (hex.length == 3) {
@@ -117,7 +122,7 @@ int? _parseHex(String value) {
 }
 
 String _colorAnsi(String hex, TuiColorDepth depth, {required bool background}) {
-  final rgb = _parseHex(hex);
+  final rgb = parseHex(hex);
   if (rgb == null) return '';
   final r = (rgb >> 16) & 0xFF;
   final g = (rgb >> 8) & 0xFF;

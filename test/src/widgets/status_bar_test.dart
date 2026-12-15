@@ -77,6 +77,20 @@ void main() {
         expect(line, contains('R'));
       });
 
+      test('clips the right slot keeping its tail', () async {
+        await harness.mount(
+          StatusBar(
+            right: StatusItem('head${'x' * 60}TAIL'),
+            theme: _theme,
+            capabilities: _trueColor,
+          ),
+        );
+
+        final line = harness.lastFrameText.trimRight();
+        expect(line, endsWith('TAIL'));
+        expect(line.length, lessThanOrEqualTo(width));
+      });
+
       test('compact packs the centre slot against the left slot', () async {
         await harness.mount(
           StatusBar(
