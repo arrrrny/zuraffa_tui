@@ -20,7 +20,20 @@ library;
 
 // Primitive + layout primitives (FR-004).
 export 'package:nocterm/nocterm.dart'
-    show Text, SizedBox, Row, Column, Center, Divider, Spacer, Stack, Scrollbar;
+    show
+        Text,
+        SizedBox,
+        Row,
+        Column,
+        Center,
+        Divider,
+        Spacer,
+        Stack,
+        Scrollbar,
+        TextStyle,
+        Color,
+        FontWeight,
+        FontStyle;
 
 // Standard interactive widgets (FR-004).
 export 'package:nocterm/nocterm.dart'
@@ -28,6 +41,8 @@ export 'package:nocterm/nocterm.dart'
 
 // Zuraffa-specific widget additions.
 export 'package:zuraffa_tui/src/widgets/table.dart' show Table;
+export 'package:zuraffa_tui/src/widgets/data_table.dart'
+    show DataTable, DataTableColumn, DataTableCell;
 export 'package:zuraffa_tui/src/widgets/progress.dart' show Progress;
 export 'package:zuraffa_tui/src/widgets/container.dart' show Container;
 export 'package:zuraffa_tui/src/widgets/scrollable.dart' show Scrollable;
