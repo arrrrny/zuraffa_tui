@@ -1,5 +1,8 @@
 ## Unreleased
 
+- Documented the `equatable` 2 vs 3 conflict with `zuraffa_codegen` and the
+  verified `dependency_overrides: equatable: ^3.0.0` workaround (#32).
+
 Mouse support (issue #20):
 - `--mouse` / `ZURAFFA_TUI_MOUSE` opts a TUI into terminal mouse reporting
   (default off). When off, the runtime gates the mouse-enable escape sequences
