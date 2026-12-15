@@ -107,6 +107,37 @@ final module = TuiModule(
 );
 ```
 
+## App shell and router
+
+`TuiApp` is the root of a multi-screen console: a route table, a navigation
+stack and the shared session state every screen reads back.
+
+```dart
+final app = TuiApp(
+  state: BoardState(), // caller-owned, injected into every screen
+  routes: {
+    'tasks': (request) => TasksScreen(id: request.argument),
+    'lanes': (_) => const LanesScreen(),
+  },
+);
+await ZuraffaTui.run(app);
+```
+
+- `TuiAppState` owns the stack: `push('tasks/123')`, `pop()` and
+  `replace(...)`. The longest registered route prefix matches, and the rest of
+  the path is the request `argument`.
+- Every screen is mounted under a `TuiSessionScope`: `TuiSessionScope.of(context)`
+  returns the shared `state` object and the router. `TuiAppState.updateSession(...)`
+  publishes a mutated state and rebuilds the screens reading it.
+- `HomeRoute` is the default root screen. Escape and `q` pop the stack, and at
+  the root they invoke `TuiApp.onExitAtRoot`.
+- `--route tasks/123` deep-links at startup: `TuiConfig.route` carries it,
+  `TuiApp.fromConfig(config, ...)` applies it, and `TuiEntry` forwards it to a
+  `TuiApp` root. Home stays beneath it, so back returns home.
+- `showOverlay(...)` hosts overlays above the current screen: app-scoped
+  entries survive navigation, route-scoped entries are removed with the route
+  that opened them.
+
 ## Configuration and logging
 
 A TUI owns the alternate screen, so diagnostics must not go to the terminal
@@ -133,6 +164,7 @@ Future<void> main(List<String> args) async {
 | `--theme` | `ZURAFFA_TUI_THEME` | `default` |
 | `--log-level` | `ZURAFFA_TUI_LOG_LEVEL` | `info` |
 | `--log-file` | `ZURAFFA_TUI_LOG_FILE` | `~/.zuraffa_tui/logs/zuraffa_tui.log` |
+| `--mouse` | `ZURAFFA_TUI_MOUSE` | `false` |
 | `--config` | `ZURAFFA_TUI_CONFIG` | (none) |
 
 `ZuraffaTui.run(..., config: ...)` installs a `TuiLog` writing to

@@ -8,6 +8,7 @@ import 'package:zuraffa_tui/src/core/component.dart';
 import 'package:zuraffa_tui/src/edge/tty_guard.dart';
 import 'package:zuraffa_tui/src/entry/tui_entry.dart';
 import 'package:zuraffa_tui/src/input/key_bindings.dart';
+import 'package:zuraffa_tui/src/routing/tui_app.dart';
 import 'package:zuraffa_tui/src/theme/theme.dart';
 
 /// A screen that is never rendered: the entry tests exercise the process
@@ -196,22 +197,20 @@ void main() {
       },
     );
 
-    test(
-      'a runner that throws synchronously restores the terminal and exits '
-      'non-zero',
-      () async {
-        final code = await entry(
-          runner: (screen, {context, theme, keys}) {
-            throw StateError('sync boom');
-          },
-        ).run(const _TestScreen());
-        expect(code, TuiExitCode.failure);
-        expect(terminal.restoreCalls, 1);
-        expect(output.err.toString(), contains('sync boom'));
-      },
-    );
+    test('a runner that throws synchronously restores the terminal and exits '
+        'non-zero', () async {
+      final code = await entry(
+        runner: (screen, {context, theme, keys}) {
+          throw StateError('sync boom');
+        },
+      ).run(const _TestScreen());
+      expect(code, TuiExitCode.failure);
+      expect(terminal.restoreCalls, 1);
+      expect(output.err.toString(), contains('sync boom'));
+    });
 
-    test('config wires context, theme and keys into the runner', () async {      final context = ZfaContext.root();
+    test('config wires context, theme and keys into the runner', () async {
+      final context = ZfaContext.root();
       final theme = ZuraffaTuiTheme.defaultTheme();
       final keys = KeyBindings.defaults();
       ZfaContext? seenContext;
@@ -229,6 +228,56 @@ void main() {
       expect(seenContext, same(context));
       expect(seenTheme, same(theme));
       expect(seenKeys, same(keys));
+    });
+
+    test('--route deep-links a TuiApp root', () async {
+      nocterm.Component? seen;
+      final code = await entry(
+        runner: (screen, {context, theme, keys}) async {
+          seen = screen;
+        },
+      ).run(const TuiApp(routes: {}), args: ['--route', 'tasks/123']);
+      expect(code, TuiExitCode.ok);
+      expect(seen, isA<TuiApp>());
+      expect((seen! as TuiApp).initialRoute, 'tasks/123');
+    });
+
+    test('--route=value form also deep-links', () async {
+      nocterm.Component? seen;
+      final code = await entry(
+        runner: (screen, {context, theme, keys}) async {
+          seen = screen;
+        },
+      ).run(const TuiApp(routes: {}), args: ['--route=tasks/9']);
+      expect(code, TuiExitCode.ok);
+      expect((seen! as TuiApp).initialRoute, 'tasks/9');
+    });
+
+    test('--route on a non-TuiApp screen is ignored', () async {
+      nocterm.Component? seen;
+      final code = await entry(
+        runner: (screen, {context, theme, keys}) async {
+          seen = screen;
+        },
+      ).run(const _TestScreen(), args: ['--route', 'tasks/123']);
+      expect(code, TuiExitCode.ok);
+      expect(seen, isA<_TestScreen>());
+    });
+
+    test('--route without a value is a usage error', () async {
+      final code = await entry().run(const _TestScreen(), args: ['--route']);
+      expect(code, TuiExitCode.usage);
+      expect(runs, 0);
+    });
+
+    test('--route does not swallow --help', () async {
+      final code = await entry().run(
+        const _TestScreen(),
+        args: ['--route', '--help'],
+      );
+      expect(code, TuiExitCode.ok);
+      expect(output.out.toString(), contains('--route <name>'));
+      expect(runs, 0);
     });
   });
 
@@ -281,37 +330,32 @@ void main() {
       expect(output.err.toString(), contains('did not settle'));
     });
 
-    test(
-      'a session that errors after the shutdown timeout is reported, not '
-      'unhandled',
-      () async {
-        final never = Completer<void>();
-        final result = entry(
-          config: const TuiEntryConfig(
-            shutdownTimeout: Duration(milliseconds: 20),
-          ),
-          runner: (screen, {context, theme, keys}) => never.future,
-        ).run(const _TestScreen());
-        await pumpEventQueue();
-        signals.intController.add(ProcessSignal.sigint);
-        expect(await result, TuiExitCode.ok);
-        never.completeError(StateError('late boom'));
-        await pumpEventQueue();
-        expect(
-          output.err.toString(),
-          contains('late boom'),
-          reason: 'the abandoned session error must be reported',
-        );
-      },
-    );
+    test('a session that errors after the shutdown timeout is reported, not '
+        'unhandled', () async {
+      final never = Completer<void>();
+      final result = entry(
+        config: const TuiEntryConfig(
+          shutdownTimeout: Duration(milliseconds: 20),
+        ),
+        runner: (screen, {context, theme, keys}) => never.future,
+      ).run(const _TestScreen());
+      await pumpEventQueue();
+      signals.intController.add(ProcessSignal.sigint);
+      expect(await result, TuiExitCode.ok);
+      never.completeError(StateError('late boom'));
+      await pumpEventQueue();
+      expect(
+        output.err.toString(),
+        contains('late boom'),
+        reason: 'the abandoned session error must be reported',
+      );
+    });
 
     test(
       'a tracked write that fails before finalize is reported, not unhandled',
       () async {
         final entryWithWrite = entry();
-        entryWithWrite.trackWrite(
-          Future<void>.error(StateError('write boom')),
-        );
+        entryWithWrite.trackWrite(Future<void>.error(StateError('write boom')));
         await pumpEventQueue();
         final code = await entryWithWrite.run(const _TestScreen());
         expect(code, TuiExitCode.ok);

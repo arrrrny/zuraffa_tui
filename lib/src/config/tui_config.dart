@@ -52,8 +52,14 @@ enum TuiConfigKey {
   /// Path of the size-rotated log file.
   logFile('log-file', 'Log file path (size-rotated, see --log-file default)'),
 
+  /// Opt-in terminal mouse reporting.
+  mouse('mouse', 'Enable mouse reporting (click, double-click, wheel)'),
+
   /// Path of the optional JSON/TOML config file.
-  config('config', 'JSON or TOML config file path');
+  config('config', 'JSON or TOML config file path'),
+
+  /// Deep-link route opened at startup, e.g. `tasks/123`.
+  route('route', 'Deep-link route opened at startup, e.g. tasks/123');
 
   const TuiConfigKey(this.flag, this.description);
 
@@ -184,6 +190,26 @@ class TuiConfig {
   /// Path of the size-rotated log file.
   String get logFile => _require(TuiConfigKey.logFile);
 
+  /// Deep-link route opened at startup (`--route tasks/123`), or `null`.
+  ///
+  /// A bare `--route` with no value is a usage error: the args parser records
+  /// it as the string `true`, which this getter rejects.
+  String? get route {
+    final value = _values[TuiConfigKey.route.flag];
+    if (value == null || value.isEmpty) return null;
+    if (value == 'true') {
+      throw const TuiConfigException('--route: missing value');
+    }
+    return value;
+  }
+
+  /// Whether terminal mouse reporting is enabled (opt-in, issue #20).
+  ///
+  /// Accepts `true`/`1`/`on`/`yes` and `false`/`0`/`off`/`no`
+  /// (case-insensitive); anything else throws [TuiConfigException].
+  bool get mouseEnabled =>
+      _parseBool(_require(TuiConfigKey.mouse), TuiConfigKey.mouse);
+
   /// Resolves [themeName] to a [ZuraffaTuiTheme].
   ///
   /// Throws [TuiConfigException] for an unknown name.
@@ -229,8 +255,23 @@ class TuiConfig {
     TuiConfigKey.theme: 'default',
     TuiConfigKey.logLevel: 'info',
     TuiConfigKey.logFile: defaultLogFilePath,
+    TuiConfigKey.mouse: 'false',
     TuiConfigKey.config: '',
+    TuiConfigKey.route: '',
   };
+
+  static bool _parseBool(String value, TuiConfigKey key) {
+    switch (value.trim().toLowerCase()) {
+      case 'true' || '1' || 'on' || 'yes':
+        return true;
+      case 'false' || '0' || 'off' || 'no':
+        return false;
+      default:
+        throw TuiConfigException(
+          '${key.flag}: invalid boolean "$value" (use true or false)',
+        );
+    }
+  }
 
   static final RegExp _durationPattern = RegExp(
     r'^(\d+(?:\.\d+)?)(ms|s|m|h)?$',

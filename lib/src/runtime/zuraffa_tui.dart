@@ -8,6 +8,7 @@ import 'package:zuraffa_tui/src/core/component.dart';
 import 'package:zuraffa_tui/src/edge/tty_guard.dart';
 import 'package:zuraffa_tui/src/input/key_bindings.dart';
 import 'package:zuraffa_tui/src/logging/tui_log.dart';
+import 'package:zuraffa_tui/src/runtime/mouse_reporting.dart';
 import 'package:zuraffa_tui/src/theme/theme.dart';
 
 /// [ZfaContext.metadata] keys under which [ZuraffaTui.run] publishes the
@@ -32,11 +33,12 @@ extension TuiContextMetadata on ZfaContext {
 
 /// Standardized entry point for a Zuraffa TUI application.
 ///
-/// Boots the TUI: initializes the nocterm engine, renders the root [Screen],
-/// runs the input event loop, and shuts down cleanly on quit (FR-001).
+/// Boots the TUI: initializes the nocterm engine, renders the root
+/// [nocterm.Component] (usually a [Screen], or a [TuiApp] shell), runs the
+/// input event loop, and shuts down cleanly on quit (FR-001).
 ///
 /// The plugin owns the application lifecycle; the caller only supplies the
-/// root [Screen] and optional configuration:
+/// root component and optional configuration:
 ///
 /// * [context] — the ambient [ZfaContext] the session runs under. When
 ///   `null`, a fresh root context is minted. The session listens to its
@@ -76,7 +78,7 @@ class ZuraffaTui {
   /// no global DI container in v8: dependencies reach a screen through its
   /// constructor or the [ZfaContext] it carries.
   static Future<void> run(
-    Screen rootScreen, {
+    nocterm.Component rootScreen, {
     ZfaContext? context,
     ZuraffaTuiTheme? theme,
     KeyBindings? keys,
@@ -126,7 +128,16 @@ class ZuraffaTui {
         theme: resolvedTheme,
         keys: resolvedKeys,
       );
-      await nocterm.runApp(wrapped, enableHotReload: false);
+      // Mouse reporting is opt-in (`--mouse` / ZURAFFA_TUI_MOUSE, issue #20).
+      // When it is off, gate the terminal's mouse-enable sequences so native
+      // text selection keeps working; the restore sequences always pass.
+      await nocterm.runApp(
+        wrapped,
+        enableHotReload: false,
+        backend: MouseReportingBackend.forRuntime(
+          mouseEnabled: config?.mouseEnabled ?? false,
+        ),
+      );
     } finally {
       log?.close();
     }
