@@ -21,6 +21,54 @@ const _rows = <_Task>[
   _Task(3, 'gamma', 'done'),
 ];
 
+/// A parent that can rebuild the table in place, so a test can swap rows or
+/// columns while the table's state survives.
+class _Host extends nocterm.StatefulComponent {
+  const _Host({
+    required this.rows,
+    required this.columns,
+    this.onActivate,
+    this.rowKey,
+  });
+
+  final List<_Task> rows;
+  final List<DataTableColumn<_Task>> columns;
+  final void Function(_Task row)? onActivate;
+  final Object? Function(_Task row)? rowKey;
+
+  @override
+  nocterm.State<_Host> createState() => _HostState();
+}
+
+class _HostState extends nocterm.State<_Host> {
+  late List<_Task> rows;
+  late List<DataTableColumn<_Task>> columns;
+
+  @override
+  void initState() {
+    super.initState();
+    rows = component.rows;
+    columns = component.columns;
+  }
+
+  void update({List<_Task>? rows, List<DataTableColumn<_Task>>? columns}) {
+    setState(() {
+      if (rows != null) this.rows = rows;
+      if (columns != null) this.columns = columns;
+    });
+  }
+
+  @override
+  nocterm.Component build(nocterm.BuildContext context) {
+    return DataTable<_Task>(
+      columns: columns,
+      rows: rows,
+      rowKey: component.rowKey,
+      onActivate: component.onActivate,
+    );
+  }
+}
+
 List<DataTableColumn<_Task>> _columns() => [
   DataTableColumn<_Task>(
     label: 'title',
@@ -152,6 +200,36 @@ void main() {
 
       expect(selected, [2]);
     });
+
+    test('activation resolves the row by rowKey after a swap', () async {
+      final tester = await nocterm.NoctermTester.create(
+        size: const nocterm.Size(30, 8),
+      );
+      addTearDown(tester.dispose);
+
+      final activated = <_Task>[];
+      await tester.pumpComponent(
+        _Host(
+          rows: const [_Task(1, 'old', 'doing')],
+          columns: _columns(),
+          rowKey: (task) => task.id,
+          onActivate: activated.add,
+        ),
+      );
+      await tester.pump();
+
+      // The parent replaces the row with an equal-keyed instance: the
+      // selection keeps the key but must activate the fresh instance.
+      tester.findState<_HostState>().update(
+        rows: const [_Task(1, 'fresh', 'doing')],
+      );
+      await tester.pump();
+
+      await tester.sendEnter();
+      await tester.pump();
+
+      expect(activated.map((task) => task.title), ['fresh']);
+    });
   });
 
   group('DataTable sorting', () {
@@ -250,6 +328,39 @@ void main() {
 
       await _pressChar(tester, 's'); // second press flips to descending
       expect(_rowIndexOf(tester, 'gamma'), 1);
+    });
+
+    test('a sorted column that loses its comparator clears the sort', () async {
+      final tester = await nocterm.NoctermTester.create(
+        size: const nocterm.Size(30, 8),
+      );
+      addTearDown(tester.dispose);
+
+      final sortable = _columns();
+      await tester.pumpComponent(_Host(rows: _rows, columns: sortable));
+      await tester.pump();
+
+      await tester.tap(1, 0); // ascending by title
+      await tester.pump();
+      expect(_rowIndexOf(tester, 'alpha'), 1);
+      expect(tester.terminalState.getText(), contains('↑'));
+
+      tester.findState<_HostState>().update(
+        columns: [
+          DataTableColumn<_Task>(
+            label: 'title',
+            width: 12,
+            cell: (task) => DataTableCell(task.title),
+          ),
+          sortable[1],
+        ],
+      );
+      await tester.pump();
+
+      // No comparator: back to source order, and no arrow claiming a sort.
+      expect(_rowIndexOf(tester, 'beta'), 1);
+      expect(tester.terminalState.getText(), isNot(contains('↑')));
+      expect(tester.terminalState.getText(), isNot(contains('↓')));
     });
   });
 
@@ -458,6 +569,81 @@ void main() {
         expect(tester.terminalState.getText(), contains('bbbbbbbb'));
       },
     );
+
+    test('h, l, Home and End scroll horizontally', () async {
+      final tester = await nocterm.NoctermTester.create(
+        size: const nocterm.Size(12, 4),
+      );
+      addTearDown(tester.dispose);
+
+      await tester.pumpComponent(
+        DataTable<_Task>(
+          columns: [
+            DataTableColumn<_Task>(
+              label: 'a',
+              width: 8,
+              cell: (_) => DataTableCell('aaaaaaaa'),
+            ),
+            DataTableColumn<_Task>(
+              label: 'b',
+              width: 8,
+              cell: (_) => DataTableCell('bbbbbbbb'),
+            ),
+          ],
+          rows: [_rows.first],
+        ),
+      );
+      await tester.pump();
+
+      expect(tester.terminalState.getText(), isNot(contains('bbbbbbbb')));
+
+      await _pressChar(tester, 'l');
+      expect(tester.terminalState.getText(), contains('bbbbbbbb'));
+
+      await _pressChar(tester, 'h');
+      expect(tester.terminalState.getText(), isNot(contains('bbbbbbbb')));
+
+      await tester.sendKey(nocterm.LogicalKey.end);
+      await tester.pump();
+      expect(tester.terminalState.getText(), contains('bbbbbbbb'));
+
+      await tester.sendKey(nocterm.LogicalKey.home);
+      await tester.pump();
+      expect(tester.terminalState.getText(), isNot(contains('bbbbbbbb')));
+    });
+
+    test('flex columns keep a budget under unbounded width', () async {
+      final tester = await nocterm.NoctermTester.create(
+        size: const nocterm.Size(40, 4),
+      );
+      addTearDown(tester.dispose);
+
+      // A Row gives the table no width bound; the flex column must still paint.
+      await tester.pumpComponent(
+        nocterm.Row(
+          children: [
+            DataTable<_Task>(
+              columns: [
+                DataTableColumn<_Task>(
+                  label: 'id',
+                  width: 4,
+                  cell: (task) => DataTableCell('${task.id}'),
+                ),
+                DataTableColumn<_Task>(
+                  label: 'title',
+                  flex: 1,
+                  cell: (task) => DataTableCell(task.title),
+                ),
+              ],
+              rows: [_rows.first],
+            ),
+          ],
+        ),
+      );
+      await tester.pump();
+
+      expect(tester.terminalState.getText(), contains('beta'));
+    });
 
     test('a wide table keeps the header sticky while rows scroll', () async {
       final tester = await nocterm.NoctermTester.create(

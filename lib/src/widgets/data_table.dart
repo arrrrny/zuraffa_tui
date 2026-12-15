@@ -140,6 +140,9 @@ class DataTable<T> extends nocterm.StatefulComponent {
 class _DataTableState<T> extends nocterm.State<DataTable<T>> {
   static const double _horizontalStep = 4;
 
+  /// The flex budget for the columns when the parent gives no width bound.
+  static const int _unboundedFlexWidth = 80;
+
   late final nocterm.ScrollController _horizontal;
   late final nocterm.ScrollController _vertical;
 
@@ -163,6 +166,10 @@ class _DataTableState<T> extends nocterm.State<DataTable<T>> {
       _selectedRow = _rowAt(component.selectedIndex);
     }
     if (_sortColumn != null && _sortColumn! >= component.columns.length) {
+      _sortColumn = null;
+    }
+    if (_sortColumn != null &&
+        component.columns[_sortColumn!].comparator == null) {
       _sortColumn = null;
     }
   }
@@ -221,11 +228,12 @@ class _DataTableState<T> extends nocterm.State<DataTable<T>> {
     return indexes;
   }
 
+  /// The view position of the selected row, or -1 when it is not in [order].
   int _viewIndex(List<int> order) {
     final selected = _selectedRow;
-    if (selected == null) return order.isEmpty ? 0 : 0;
+    if (selected == null) return 0;
     final view = order.indexOf(_sourceIndex(selected));
-    return view < 0 ? 0 : view;
+    return view < 0 ? -1 : view;
   }
 
   void _selectSource(int source) {
@@ -247,12 +255,17 @@ class _DataTableState<T> extends nocterm.State<DataTable<T>> {
 
   void _revealSelection() {
     final index = _viewIndex(_sortedIndexes());
+    if (index < 0) return;
     _vertical.ensureVisible(itemOffset: index.toDouble(), itemExtent: 1);
   }
 
   void _activateSelection() {
     final selected = _selectedRow;
-    if (selected != null) component.onActivate?.call(selected);
+    if (selected == null) return;
+    // Resolve by identity: the selected instance can be stale after the parent
+    // rebuilds rows with equal-keyed instances.
+    final source = _sourceIndex(selected);
+    if (source >= 0) component.onActivate?.call(component.rows[source]);
   }
 
   // ---------------------------------------------------------------------------
@@ -270,6 +283,8 @@ class _DataTableState<T> extends nocterm.State<DataTable<T>> {
         _sortAscending = true;
       }
     });
+    // A re-sort can move the selected row out of the viewport.
+    _revealSelection();
   }
 
   int? _firstSortableColumn() {
@@ -342,9 +357,6 @@ class _DataTableState<T> extends nocterm.State<DataTable<T>> {
   /// last flex column so the row fills the viewport exactly).
   List<int> _resolveWidths(nocterm.BoxConstraints constraints) {
     final columns = component.columns;
-    final available = constraints.hasBoundedWidth
-        ? constraints.maxWidth.floor()
-        : 0;
 
     var fixedTotal = 0;
     var flexTotal = 0;
@@ -355,6 +367,12 @@ class _DataTableState<T> extends nocterm.State<DataTable<T>> {
         flexTotal += column.flex ?? 1;
       }
     }
+
+    // An unbounded parent (a Row, a horizontal scroll view) reports no width:
+    // give the flex columns a budget instead of collapsing them to 0 cells.
+    final available = constraints.hasBoundedWidth
+        ? constraints.maxWidth.floor()
+        : fixedTotal + _unboundedFlexWidth;
 
     final remaining = math.max(0, available - fixedTotal);
     final widths = <int>[];
@@ -435,7 +453,10 @@ class _DataTableState<T> extends nocterm.State<DataTable<T>> {
       final column = component.columns[i];
       final sorted = _sortColumn == i;
       final indicator = sorted ? (_sortAscending ? ' ↑' : ' ↓') : '';
-      final label = fit('${column.label}$indicator', widths[i]);
+      // Reserve the indicator's cells so a narrow column never clips it.
+      final label =
+          fit(column.label, math.max(0, widths[i] - indicator.length)) +
+          indicator;
       cells.add(
         MouseTarget(
           onClick: column.comparator == null ? null : (_) => _toggleSort(i),
