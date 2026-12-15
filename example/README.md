@@ -1,8 +1,22 @@
-# zuraffa_tui
+# zuraffa_tui examples
 
-Nocterm-based terminal-UI runtime for Zuraffa — screens and widgets for
-rendering interactive TUIs. Apps that never render a TUI must not depend on
-this package; the `--with=tui` generator emits screens that import it.
+## Operator console (runnable)
+
+[`main.dart`](main.dart) is a complete operator console built from in-memory
+fake data — no network, no pool, no Flutter:
+
+```sh
+dart run example/main.dart
+# j/k move · a actions · r run · c clear log · q quit
+```
+
+How each console piece maps to a `zuraffa_tui` surface is documented once, in
+the [operator console walkthrough](../README.md#walkthrough-the-operator-console-example)
+of the package README.
+
+`OperatorConsoleScreen` takes `commandDelay`, `tickInterval` and `autoTick`
+so tests can run it deterministically:
+`test/src/example/operator_console_test.dart`.
 
 ## Render a screen
 

@@ -138,6 +138,46 @@ await ZuraffaTui.run(app);
   entries survive navigation, route-scoped entries are removed with the route
   that opened them.
 
+## What the toolkit gives you
+
+| Surface | Use it for | Entry point |
+| --- | --- | --- |
+| Runtime | Boot a TUI and restore the terminal on every exit path | `ZuraffaTui.run`, `TuiEntry` |
+| App shell | Route table, navigation stack, shared session state, overlay host | `TuiApp`, `TuiSessionScope` |
+| Key map | Layered scopes, prefix sequences, digit slots, live hints | `KeyMap`, `KeyScope`, `KeyBindings` |
+| Widgets | Table, selectable list, sidebar/detail split, progress, scroll, grid, links | `Table`, `SelectableList`, `SidebarDetail`, `Progress`, `Scrollable`, `GridView`, `LinkText` |
+| Theme | Semantic colors, emphasis and spacing tokens | `ZuraffaTuiTheme` |
+| Logging | File-backed diagnostics that never touch the screen | `TuiLog` |
+| Module | Compose the runtime as a v8 `ZfaModule` | `TuiModule` |
+
+## Walkthrough: the operator console example
+
+[`example/main.dart`](example/main.dart) is a runnable operator console built
+entirely from in-memory fake data (no network, no pool, no Flutter):
+
+```sh
+dart run example/main.dart
+# j/k move · a actions · r run · c clear log · q quit
+```
+
+Each piece of the console maps to one surface:
+
+- **Master-detail** — `SidebarDetail` splits a `Table` of fake tasks from the
+  detail pane; the selected row is marked by the caller, and
+  `Table.onRowClick` keeps mouse selection in sync.
+- **Action menu overlay** — `a` pushes `KeyScope.overlay('actions')` and calls
+  `TuiAppState.showOverlay` (reached through `TuiSessionScope.of(context)`),
+  so the menu floats above the console and its bindings take precedence.
+- **Confirm dialog + fake async command** — choosing a `ConsoleCommand` with
+  `confirm: true` swaps the overlay to the confirm scope; `y` awaits the
+  command's `Future`, which flips a task's state after
+  `OperatorConsoleScreen.commandDelay`.
+- **Streaming log viewer** — a fake ticker (`Timer.periodic`) calls
+  `tickLog`, appending one line per tick to a `ListView` in the detail pane.
+- **Status bar and hint bar** — the status line reports the last command, and
+  the hint bar renders `KeyMap.hints()` for whichever scopes are active, so
+  the hints change when the overlay opens.
+
 ## Configuration and logging
 
 A TUI owns the alternate screen, so diagnostics must not go to the terminal
