@@ -44,6 +44,27 @@ String clip(String text, int width) {
   return buffer.toString();
 }
 
+/// The longest suffix of [text] that fits in [width] cells.
+///
+/// The mirror of [clip] for slots that keep their tail (a right-aligned status
+/// slot, a counter). Never splits a wide character: a 2-cell character with
+/// only 1 cell left is dropped entirely. ANSI escape sequences are preserved
+/// (they are zero-width), but no opening sequence for the kept suffix is
+/// prepended.
+String clipTail(String text, int width) {
+  if (width <= 0) return '';
+  final units = displayUnits(text).toList();
+  final kept = <String>[];
+  var used = 0;
+  for (var i = units.length - 1; i >= 0; i--) {
+    final unit = units[i];
+    if (used + unit.width > width) break;
+    kept.add(unit.text);
+    used += unit.width;
+  }
+  return kept.reversed.join();
+}
+
 /// Pads [text] to [width] cells with [fill], clipping it when it is longer.
 ///
 /// The fill character is assumed to be one cell wide (the space default is).

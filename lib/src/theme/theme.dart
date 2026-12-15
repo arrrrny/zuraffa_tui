@@ -120,6 +120,12 @@ class TuiColor {
       'dim: $dim, reverse: $reverse)';
 }
 
+/// Parses `#rrggbb` / `#rgb` into a packed RGB int, or `null` when invalid.
+///
+/// Kept as the name the nocterm style bridge uses; the grammar itself lives
+/// in [TuiColor.rgbOf].
+int? parseHex(String value) => TuiColor.rgbOf(value);
+
 String _colorAnsi(String hex, TuiColorDepth depth, {required bool background}) {
   final rgb = TuiColor.rgbOf(hex);
   if (rgb == null) return '';
