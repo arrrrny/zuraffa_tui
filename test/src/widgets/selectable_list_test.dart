@@ -1,6 +1,7 @@
 import 'package:nocterm/nocterm.dart' as nocterm;
 import 'package:test/test.dart';
 
+import 'package:zuraffa_tui/src/text/display_width.dart';
 import 'package:zuraffa_tui/src/widgets/widgets.dart';
 
 /// A minimal mutable [nocterm.ValueListenable] so a test can rebuild a child
@@ -120,50 +121,47 @@ void main() {
       expect(tester.terminalState.getText(), contains('> beta'));
     });
 
-    test(
-      'shrinking items in place re-clamps the selection (no RangeError)',
-      () async {
-        final tester = await nocterm.NoctermTester.create(
-          size: const nocterm.Size(30, 6),
-        );
-        addTearDown(tester.dispose);
+    test('shrinking items in place re-clamps the selection (no RangeError)', () async {
+      final tester = await nocterm.NoctermTester.create(
+        size: const nocterm.Size(30, 6),
+      );
+      addTearDown(tester.dispose);
 
-        // Drive the items list from a listenable so the parent rebuilds the SAME
-        // SelectableList element in place — `pumpComponent` would remount and
-        // miss `didUpdateComponent` entirely.
-        final items = _MutableListenable<List<String>>(const [
-          'alpha',
-          'beta',
-          'gamma',
-        ]);
-        final activated = <String>[];
-        await tester.pumpComponent(
-          nocterm.ValueListenableBuilder<List<String>>(
-            valueListenable: items,
-            builder: (context, value, child) =>
-                SelectableList(items: value, onSelect: activated.add),
-          ),
-        );
-        await tester.pump();
+      // Drive the items list from a listenable so the parent rebuilds the SAME
+      // SelectableList element in place — `pumpComponent` would remount and
+      // miss `didUpdateComponent` entirely.
+      final items = _MutableListenable<List<String>>(const [
+        'alpha',
+        'beta',
+        'gamma',
+      ]);
+      final activated = <String>[];
+      await tester.pumpComponent(
+        nocterm.ValueListenableBuilder<List<String>>(
+          valueListenable: items,
+          builder: (context, value, child) =>
+              SelectableList(items: value, onSelect: activated.add),
+        ),
+      );
+      await tester.pump();
 
-        // Move the selection to the last item (index 2).
-        await tester.sendArrowDown();
-        await tester.pump();
-        await tester.sendArrowDown();
-        await tester.pump();
-        expect(tester.terminalState.getText(), contains('> gamma'));
+      // Move the selection to the last item (index 2).
+      await tester.sendArrowDown();
+      await tester.pump();
+      await tester.sendArrowDown();
+      await tester.pump();
+      expect(tester.terminalState.getText(), contains('> gamma'));
 
-        // Shrink 3 -> 1 in place: index 2 is now past the end.
-        items.set(const ['alpha']);
-        await tester.pump();
+      // Shrink 3 -> 1 in place: index 2 is now past the end.
+      items.set(const ['alpha']);
+      await tester.pump();
 
-        // Enter must not throw a RangeError; it activates the clamped item.
-        await tester.sendEnter();
-        await tester.pump();
+      // Enter must not throw a RangeError; it activates the clamped item.
+      await tester.sendEnter();
+      await tester.pump();
 
-        expect(activated, ['alpha']);
-      },
-    );
+      expect(activated, ['alpha']);
+    });
 
     test('renders an empty items list without crashing', () async {
       final tester = await nocterm.NoctermTester.create(
@@ -240,6 +238,35 @@ void main() {
 
       expect(tester.terminalState.getText(), contains('> gamma'));
     });
+
+    test(
+      'aligns unselected rows by display width for a wide pointer',
+      () async {
+        final tester = await nocterm.NoctermTester.create(
+          size: const nocterm.Size(30, 6),
+        );
+        addTearDown(tester.dispose);
+
+        // 界 is one code unit but two terminal cells: the unselected row must
+        // be indented by two spaces, not one (issue #22).
+        await tester.pumpComponent(
+          const SelectableList(items: ['alpha', 'beta'], pointer: '界'),
+        );
+        await tester.pump();
+
+        final lines = tester.terminalState
+            .getText()
+            .split('\n')
+            .where((line) => line.trim().isNotEmpty)
+            .toList();
+        // The row is centered by nocterm, so compare the *cell* column each
+        // label starts at: the unselected row is indented by the pointer's
+        // display width (two cells), not its code-unit length.
+        final beforeAlpha = lines[0].substring(0, lines[0].indexOf('alpha'));
+        final beforeBeta = lines[1].substring(0, lines[1].indexOf('beta'));
+        expect(displayWidth(beforeBeta), displayWidth(beforeAlpha));
+      },
+    );
   });
 
   group('SidebarDetail (issue #2 — master-detail layout)', () {
