@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:nocterm/nocterm.dart' as nocterm;
 
 import '../terminal/capabilities.dart';
@@ -34,8 +32,7 @@ class Progress extends nocterm.StatelessComponent {
 
   @override
   nocterm.Component build(nocterm.BuildContext context) {
-    final resolved =
-        capabilities ?? TuiCapabilities.detect(Platform.environment);
+    final resolved = capabilities ?? TuiCapabilities.current;
     final glyphs = TuiGlyphs.forCapabilities(resolved);
     return nocterm.ProgressBar(
       value: value,

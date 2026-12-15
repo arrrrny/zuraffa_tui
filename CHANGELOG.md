@@ -20,6 +20,20 @@ App config and file logging (issue #24):
   and logger on the `ZfaContext` metadata (`context.tuiConfig` /
   `context.tuiLog`), and answers `--help` before booting the terminal.
 
+NO_COLOR/ASCII fallback and display-width aware layout (issue #22):
+- Add `TuiCapabilities` (`detect(env)` / `current`) modelling color depth
+  (`trueColor` / `ansi256` / `ansi16` / `none`), Unicode, mouse and OSC 8
+  support, honoring `NO_COLOR`, `TERM=dumb`, `FORCE_COLOR`, `COLORTERM`, `TERM`
+  and the locale (`ZURAFFA_TUI_ASCII` forces the ASCII fallback).
+- Add `TuiGlyphs` (`unicode` / `ascii` vocabularies, `forCapabilities`,
+  `toAscii`) and the display-width text helpers `displayWidth`, `clip`, `pad`,
+  `fit` and `wrap`.
+- `TuiColor` gains `dim` / `reverse` emphasis plus `toAnsi(caps)` / `apply`;
+  `ZuraffaTuiTheme.degrade(caps)` collapses semantic tokens to
+  bold/dim/reverse on terminals without color. `Table` and `SelectableList`
+  measure cells instead of `String.length`, and `Progress` renders
+  capability-matched bar glyphs.
+
 v8 kernel migration (issue #4) — **BREAKING**:
 - Depend on `zuraffa_core: ^8.0.0-dev.33`; drop `zuraffa` and `get_it`.
 - Removed the `zuraffa_tui` executable and four public exports

@@ -64,6 +64,17 @@ void main() {
       expect(ansi, matches(RegExp(r'\x1b\[(9[0-7]|3[0-7])m')));
     });
 
+    test('ansi256 gray indices stay inside the palette', () {
+      final caps = TuiCapabilities.detect({'TERM': 'xterm-256color'});
+      for (final hex in ['#f3f3f3', '#f5f5f5', '#f8f8f8', '#ffffff']) {
+        final ansi = TuiColor(hex, '').toAnsi(caps);
+        final match = RegExp(r'\x1b\[38;5;(\d+)m').firstMatch(ansi);
+        expect(match, isNotNull, reason: hex);
+        final index = int.parse(match!.group(1)!);
+        expect(index, inInclusiveRange(0, 255), reason: hex);
+      }
+    });
+
     test('TuiColor keeps dim and reverse in equality', () {
       const a = TuiColor('', '', dim: true);
       const b = TuiColor('', '', dim: true);

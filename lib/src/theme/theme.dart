@@ -63,7 +63,7 @@ class TuiColor {
   /// for a plain token.
   String toAnsi(TuiCapabilities capabilities) {
     final codes = <String>[];
-    if (capabilities.supportsColor) {
+    if (capabilities.supportsColor && hasColor) {
       if (fg.isNotEmpty) {
         codes.add(_colorAnsi(fg, capabilities.color, background: false));
       }
@@ -159,7 +159,7 @@ int _ansi256Index(int r, int g, int b) {
   if (r == g && g == b) {
     if (r < 8) return 16;
     if (r > 248) return 231;
-    return 232 + ((r - 8) / 10).round();
+    return 232 + ((r - 8) / 10).round().clamp(0, 23);
   }
   return 16 + 36 * _cubeIndex(r) + 6 * _cubeIndex(g) + _cubeIndex(b);
 }

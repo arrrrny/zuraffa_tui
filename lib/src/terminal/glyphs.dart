@@ -3,8 +3,8 @@
 /// The package renders a small set of non-ASCII glyphs (check marks,
 /// pointers, progress blocks). [TuiGlyphs.unicode] is the rich set and
 /// [TuiGlyphs.ascii] is the terminal-safe equivalent; [forCapabilities] picks
-/// one from a [TuiCapabilities] value, and [toAscii] rewrites any text that
-/// carries the rich glyphs into ASCII without touching user content.
+/// one from a [TuiCapabilities] value, and [toAscii] rewrites the rich glyphs
+/// in any text into ASCII.
 library;
 
 import 'package:meta/meta.dart';
@@ -183,9 +183,10 @@ class TuiGlyphs {
 
   /// Rewrites the package's rich glyphs in [text] to their ASCII fallbacks.
   ///
-  /// Only known glyphs are replaced: user content (CJK titles, emoji the
-  /// user typed) is left untouched, because it is not a glyph the package
-  /// renders.
+  /// Only characters in [asciiFallbacks] are replaced: CJK titles, emoji and
+  /// other content outside the vocabulary pass through untouched. The map is
+  /// applied to every occurrence, so a user-typed glyph that happens to be in
+  /// the vocabulary (e.g. `…`) is rewritten too.
   static String toAscii(String text) {
     final buffer = StringBuffer();
     for (final rune in text.runes) {

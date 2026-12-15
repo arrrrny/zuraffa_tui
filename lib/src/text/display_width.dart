@@ -61,8 +61,9 @@ String fit(String text, int width) => pad(text, width);
 /// Greedy word wrap at [width] cells.
 ///
 /// Breaks at spaces when possible and hard-wraps words longer than [width].
-/// Every returned line satisfies `displayWidth(line) <= width` (for a
-/// positive width), and wide characters are never split.
+/// Every returned line satisfies `displayWidth(line) <= width` for
+/// `width >= 2`, and wide characters are never split. At `width == 1` a wide
+/// character cannot fit at all and is emitted alone on its own line.
 List<String> wrap(String text, int width) {
   if (text.isEmpty) return const [];
   if (width <= 0) return [text];

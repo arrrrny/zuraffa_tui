@@ -1,5 +1,6 @@
 import 'package:nocterm/nocterm.dart' as nocterm;
 import 'package:test/test.dart';
+import 'package:zuraffa_tui/src/text/display_width.dart';
 import 'package:zuraffa_tui/src/widgets/table.dart';
 
 Future<List<String>> _render(nocterm.NoctermTester tester, Table table) async {
@@ -58,6 +59,33 @@ void main() {
       expect(lines[1].indexOf('👍👍'), 2);
       expect(lines[2].indexOf('ok'), 2);
     });
+
+    test(
+      'a wide glyph as the widest cell keeps a non-final column aligned',
+      () async {
+        final tester = await nocterm.NoctermTester.create(
+          size: const nocterm.Size(20, 4),
+        );
+        addTearDown(tester.dispose);
+
+        final lines = await _render(
+          tester,
+          const Table(
+            headers: ['t', 'x'],
+            rows: [
+              ['界', 'y'],
+            ],
+          ),
+        );
+
+        // Column 0 is two cells wide (界), so column 1 starts at cell 2 on
+        // every row. Measuring code units would start 'y' at cell 3.
+        int columnOf(String line, String marker) =>
+            displayWidth(line.substring(0, line.indexOf(marker)));
+        expect(columnOf(lines[0], 'x'), 2);
+        expect(columnOf(lines[1], 'y'), 2);
+      },
+    );
 
     test(
       'explicit column widths clip without emitting half a wide char',

@@ -27,7 +27,7 @@ enum TuiColorDepth {
 
   const TuiColorDepth(this.bits);
 
-  /// Bits per channel the depth is equivalent to (informational).
+  /// Bits of color the depth represents (informational).
   final int bits;
 
   /// Whether this depth renders any color.
