@@ -68,6 +68,32 @@ void main() {
       expect(committed, isEmpty);
     });
 
+    test(
+      'ctrl+a toggles all instead of typing into the search query',
+      () async {
+        final tester = await _mount(
+          const MultiSelect<String>(
+            items: ['alpha', 'beta'],
+            searchEnabled: true,
+          ),
+        );
+        await tester.sendKeyEvent(
+          const KeyboardEvent(
+            logicalKey: LogicalKey.keyA,
+            character: 'a',
+            modifiers: ModifierKeys(ctrl: true),
+          ),
+        );
+        await tester.pump();
+
+        final text = tester.terminalState.getText();
+        expect(text, contains('Search: '));
+        expect(text, isNot(contains('Search: a')));
+        expect(text, contains('[x] alpha'));
+        expect(text, contains('[x] beta'));
+      },
+    );
+
     test('enter commits the exact set', () async {
       Set<String>? committed;
       final tester = await _mount(

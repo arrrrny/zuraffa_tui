@@ -83,6 +83,7 @@ class _TuiTextFieldState extends nocterm.State<TuiTextField> {
   late final nocterm.TextEditingController _controller;
   String? _error;
   TuiFormScope? _scope;
+  bool _adopting = false;
 
   @override
   void initState() {
@@ -97,7 +98,17 @@ class _TuiTextFieldState extends nocterm.State<TuiTextField> {
     super.didUpdateComponent(oldComponent);
     if (oldComponent.value != component.value &&
         component.value != _controller.text) {
+      final selection = _controller.selection;
+      _adopting = true;
       _controller.text = component.value;
+      // The `text` setter collapses the selection to the end; a controlled
+      // field keeps the user's cursor where it was, clamped to the new text.
+      _controller.selection = nocterm.TextSelection(
+        baseOffset: selection.baseOffset.clamp(0, component.value.length),
+        extentOffset: selection.extentOffset.clamp(0, component.value.length),
+      );
+      _adopting = false;
+      _error = component.validator?.call(component.value);
     }
     if (oldComponent.validator != component.validator) {
       _error = component.validator?.call(_controller.text);
@@ -112,6 +123,7 @@ class _TuiTextFieldState extends nocterm.State<TuiTextField> {
   }
 
   void _handleChanged() {
+    if (_adopting) return;
     final value = _controller.text;
     component.onChanged?.call(value);
     setState(() => _error = component.validator?.call(value));

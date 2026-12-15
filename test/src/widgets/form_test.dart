@@ -145,5 +145,60 @@ void main() {
       await tester.pump();
       expect(submitted, isTrue);
     });
+
+    test('every input participates in form focus, cancel and submit', () async {
+      var submits = 0;
+      var cancels = 0;
+      final controller = TuiFormController();
+      final tester = await _mount(
+        TuiForm(
+          controller: controller,
+          onSubmit: () => submits++,
+          onCancel: () => cancels++,
+          fields: const [
+            TuiFormField(label: 'Name', child: TuiTextField()),
+            TuiFormField(
+              label: 'Tags',
+              child: MultiSelect<String>(items: ['alpha', 'beta']),
+            ),
+            TuiFormField(label: 'Count', child: NumberStepper()),
+          ],
+        ),
+        size: const Size(40, 20),
+      );
+
+      // Tab cycles through every field kind and wraps.
+      expect(controller.focusedIndex, 0);
+      await tester.sendTab();
+      await tester.pump();
+      expect(controller.focusedIndex, 1);
+      await tester.sendTab();
+      await tester.pump();
+      expect(controller.focusedIndex, 2);
+      await tester.sendTab();
+      await tester.pump();
+      expect(controller.focusedIndex, 0);
+
+      // Escape on a MultiSelect with no onCancel of its own cancels the form.
+      await tester.sendTab();
+      await tester.pump();
+      expect(controller.focusedIndex, 1);
+      await tester.sendEscape();
+      await tester.pump();
+      expect(cancels, 1);
+
+      // Enter on a MultiSelect with no onCommit submits the form.
+      await tester.sendEnter();
+      await tester.pump();
+      expect(submits, 1);
+
+      // Enter on a NumberStepper with no typed digits submits the form.
+      await tester.sendTab();
+      await tester.pump();
+      expect(controller.focusedIndex, 2);
+      await tester.sendEnter();
+      await tester.pump();
+      expect(submits, 2);
+    });
   });
 }

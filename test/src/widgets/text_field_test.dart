@@ -211,6 +211,34 @@ void main() {
       expect(cancelled, isTrue);
     });
 
+    test(
+      'adopting a parent value neither re-fires onChanged nor moves the cursor',
+      () async {
+        final changes = <String>[];
+        final value = _MutableListenable<String>('first');
+        final tester = await _mount(
+          ValueListenableBuilder<String>(
+            valueListenable: value,
+            builder: (context, current, child) =>
+                TuiTextField(value: current, onChanged: changes.add),
+          ),
+        );
+
+        await tester.sendArrowLeft();
+        await tester.pump();
+        changes.clear();
+
+        value.set('second');
+        await tester.pump();
+
+        expect(changes, isEmpty);
+        // The cursor stayed at offset 4, so the next character lands there.
+        await tester.enterText('X');
+        await tester.pump();
+        expect(_frame(tester), contains('secoXnd'));
+      },
+    );
+
     test('a controlled value is adopted when the parent changes it', () async {
       final value = _MutableListenable<String>('first');
       final tester = await _mount(

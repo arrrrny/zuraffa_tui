@@ -68,6 +68,7 @@ class _MultiSelectState<T> extends nocterm.State<MultiSelect<T>> {
   int _cursor = 0;
   late Set<T> _checked;
   String _query = '';
+  TuiFormScope? _scope;
 
   @override
   void initState() {
@@ -116,12 +117,22 @@ class _MultiSelectState<T> extends nocterm.State<MultiSelect<T>> {
     if (key == nocterm.LogicalKey.tab) return false;
 
     if (key == nocterm.LogicalKey.escape) {
-      component.onCancel?.call();
-      return true;
+      final onCancel = component.onCancel;
+      if (onCancel != null) {
+        onCancel();
+        return true;
+      }
+      if (_scope != null) {
+        _scope!.cancel();
+        return true;
+      }
+      return false;
     }
 
     if (key == nocterm.LogicalKey.enter) {
-      component.onCommit?.call(Set<T>.unmodifiable(_checked));
+      final onCommit = component.onCommit;
+      if (onCommit == null) return false;
+      onCommit(Set<T>.unmodifiable(_checked));
       return true;
     }
 
@@ -158,7 +169,8 @@ class _MultiSelectState<T> extends nocterm.State<MultiSelect<T>> {
     final character = event.character;
     if (character != null &&
         character.length == 1 &&
-        character.codeUnitAt(0) >= 0x20) {
+        character.codeUnitAt(0) >= 0x20 &&
+        !event.isControlPressed) {
       if (component.searchEnabled) {
         setState(() {
           _query += character;
@@ -187,8 +199,8 @@ class _MultiSelectState<T> extends nocterm.State<MultiSelect<T>> {
 
   @override
   nocterm.Component build(nocterm.BuildContext context) {
-    final focused =
-        component.focused ?? TuiFormScope.maybeOf(context)?.focused ?? true;
+    _scope = TuiFormScope.maybeOf(context);
+    final focused = component.focused ?? _scope?.focused ?? true;
     final visible = _visible;
     final cursor = _clampCursor(_cursor);
 

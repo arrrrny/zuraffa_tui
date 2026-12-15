@@ -82,7 +82,11 @@ class TuiFormScope extends nocterm.InheritedComponent {
 
   @override
   bool updateShouldNotify(TuiFormScope oldComponent) =>
-      index != oldComponent.index || focused != oldComponent.focused;
+      index != oldComponent.index ||
+      focused != oldComponent.focused ||
+      onSubmit != oldComponent.onSubmit ||
+      onCancel != oldComponent.onCancel ||
+      onChanged != oldComponent.onChanged;
 }
 
 /// An ordered, validated list of labeled fields with keyboard focus
@@ -126,6 +130,7 @@ class _TuiFormState extends nocterm.State<TuiForm> {
   void initState() {
     super.initState();
     component.controller?._attach(this);
+    _revalidate();
   }
 
   @override
@@ -136,6 +141,7 @@ class _TuiFormState extends nocterm.State<TuiForm> {
       component.controller?._attach(this);
     }
     _focusIndex = _clampIndex(_focusIndex);
+    _revalidate();
   }
 
   @override
@@ -157,6 +163,8 @@ class _TuiFormState extends nocterm.State<TuiForm> {
     _isValid = _errors.every((error) => error == null);
   }
 
+  void _handleChanged() => setState(_revalidate);
+
   void _submit() {
     _revalidate();
     if (!_isValid) {
@@ -176,7 +184,15 @@ class _TuiFormState extends nocterm.State<TuiForm> {
       return true;
     }
     if (key == nocterm.LogicalKey.escape) {
-      component.onCancel?.call();
+      final onCancel = component.onCancel;
+      if (onCancel == null) return false;
+      onCancel();
+      return true;
+    }
+    // Fields with nothing to do on Enter let it bubble here, so every field
+    // kind submits the form.
+    if (key == nocterm.LogicalKey.enter) {
+      _submit();
       return true;
     }
     return false;
@@ -184,11 +200,10 @@ class _TuiFormState extends nocterm.State<TuiForm> {
 
   @override
   nocterm.Component build(nocterm.BuildContext context) {
-    _revalidate();
     final sections = <nocterm.Component>[];
     for (var i = 0; i < component.fields.length; i++) {
       final field = component.fields[i];
-      final error = _errors[i];
+      final error = i < _errors.length ? _errors[i] : null;
       sections.add(
         nocterm.Column(
           children: [
@@ -198,7 +213,7 @@ class _TuiFormState extends nocterm.State<TuiForm> {
               focused: i == _focusIndex,
               onSubmit: _submit,
               onCancel: component.onCancel,
-              onChanged: () => setState(() {}),
+              onChanged: _handleChanged,
               child: field.child,
             ),
             if (error != null) nocterm.Text(error),

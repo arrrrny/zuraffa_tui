@@ -66,9 +66,26 @@ class _NumberStepperState extends nocterm.State<NumberStepper> {
   @override
   void didUpdateComponent(NumberStepper oldComponent) {
     super.didUpdateComponent(oldComponent);
-    if (oldComponent.value != component.value) {
+    final valueChanged = oldComponent.value != component.value;
+    final boundsChanged =
+        oldComponent.min != component.min || oldComponent.max != component.max;
+    if (valueChanged) {
       _value = component.value.clamp(component.min, component.max);
+    } else if (boundsChanged) {
+      final clamped = _value.clamp(component.min, component.max);
+      if (clamped != _value) {
+        _value = clamped;
+        final onChanged = component.onChanged;
+        if (onChanged != null) {
+          // Report after the frame: the parent typically rebuilds in
+          // onChanged, which is illegal while this build is still running.
+          nocterm.SchedulerBinding.instance.addPostFrameCallback((_) {
+            if (mounted) onChanged(clamped);
+          });
+        }
+      }
     }
+    if (valueChanged || boundsChanged) _digits = '';
   }
 
   void _setValue(int next) {
@@ -92,11 +109,11 @@ class _NumberStepperState extends nocterm.State<NumberStepper> {
     }
 
     if (key == nocterm.LogicalKey.enter) {
-      if (_digits.isNotEmpty) {
-        final parsed = int.tryParse(_digits);
-        setState(() => _digits = '');
-        if (parsed != null) _setValue(parsed);
-      }
+      if (_digits.isEmpty) return false;
+      final parsed = int.tryParse(_digits);
+      setState(() => _digits = '');
+      if (parsed == null) return false;
+      _setValue(parsed);
       return true;
     }
 

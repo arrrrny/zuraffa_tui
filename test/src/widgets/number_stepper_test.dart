@@ -3,6 +3,31 @@ import 'package:test/test.dart';
 
 import 'package:zuraffa_tui/src/widgets/widgets.dart';
 
+/// A mutable [ValueListenable] so a test can rebuild a child in place, the
+/// way a parent does.
+class _MutableListenable<T> extends ValueListenable<T> {
+  _MutableListenable(this._value);
+
+  T _value;
+  final List<void Function()> _listeners = [];
+
+  @override
+  T get value => _value;
+
+  void set(T value) {
+    _value = value;
+    for (final listener in List.of(_listeners)) {
+      listener();
+    }
+  }
+
+  @override
+  void addListener(void Function() listener) => _listeners.add(listener);
+
+  @override
+  void removeListener(void Function() listener) => _listeners.remove(listener);
+}
+
 Future<NoctermTester> _mount(
   Component child, {
   Size size = const Size(40, 4),
@@ -125,5 +150,34 @@ void main() {
       await tester.pump();
       expect(changed, isNull);
     });
+
+    test(
+      'narrowing the bounds re-clamps the value and clears digits',
+      () async {
+        final changes = <int>[];
+        final max = _MutableListenable<int>(100);
+        final tester = await _mount(
+          ValueListenableBuilder<int>(
+            valueListenable: max,
+            builder: (context, current, child) => NumberStepper(
+              value: 50,
+              max: current,
+              digitEntry: true,
+              onChanged: changes.add,
+            ),
+          ),
+        );
+
+        await tester.enterText('7');
+        await tester.pump();
+        expect(tester.terminalState.getText(), contains('7'));
+
+        max.set(10);
+        await tester.pump();
+
+        expect(tester.terminalState.getText(), contains('- 10 +'));
+        expect(changes, [10]);
+      },
+    );
   });
 }
