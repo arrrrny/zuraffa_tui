@@ -39,6 +39,53 @@ class _ScheduledTick {
   final void Function() callback;
 }
 
+/// A mutable [nocterm.ValueListenable] so a test can rebuild a child in place
+/// (the way a real parent updates it) instead of remounting the tree:
+/// `mount()` always attaches a fresh root, so it can never exercise
+/// `didUpdateComponent`.
+class _MutableValue<T> extends nocterm.ValueListenable<T> {
+  _MutableValue(this._value);
+
+  T _value;
+  final List<void Function()> _listeners = [];
+
+  @override
+  T get value => _value;
+
+  void set(T value) {
+    _value = value;
+    for (final listener in List.of(_listeners)) {
+      listener();
+    }
+  }
+
+  @override
+  void addListener(void Function() listener) => _listeners.add(listener);
+
+  @override
+  void removeListener(void Function() listener) => _listeners.remove(listener);
+}
+
+/// A leaf that reads the enclosing [TickerScope] without one, to pin the
+/// error `of` throws outside a scope (the framework reports build errors
+/// instead of rethrowing them, so the probe captures it itself).
+class _OrphanProbe extends nocterm.StatelessComponent {
+  const _OrphanProbe({this.capture});
+
+  final void Function(Object error)? capture;
+
+  @override
+  nocterm.Component build(nocterm.BuildContext context) {
+    expect(TickerScope.maybeOf(context), isNull);
+    try {
+      TickerScope.of(context);
+    } catch (error) {
+      capture?.call(error);
+    }
+    return const nocterm.Text('done');
+  }
+}
+
 /// A leaf that depends on the enclosing [TickerScope] and renders the shared
 /// ticker's tick count.
 class _TickProbe extends nocterm.StatelessComponent {
@@ -55,6 +102,16 @@ class _TickProbe extends nocterm.StatelessComponent {
 }
 
 void main() {
+  group('Ticker construction', () {
+    test('rejects a non-positive period', () {
+      expect(() => Ticker(Duration.zero, () {}), throwsArgumentError);
+      expect(
+        () => Ticker(const Duration(seconds: -1), () {}),
+        throwsArgumentError,
+      );
+    });
+  });
+
   group('Ticker', () {
     late _FakeClock clock;
     late _ManualScheduler scheduler;
@@ -248,6 +305,83 @@ void main() {
       await harness.mount(const nocterm.Text('gone'));
 
       expect(scheduler.pending, isEmpty);
+    });
+
+    test('didUpdateComponent forwards a changed enabled in place', () async {
+      final enabled = _MutableValue<bool>(true);
+      await harness.mount(
+        nocterm.ValueListenableBuilder<bool>(
+          valueListenable: enabled,
+          builder: (context, value, child) => TickerScope(
+            period: const Duration(seconds: 1),
+            enabled: value,
+            clock: now,
+            schedule: scheduler.schedule,
+            child: const _TickProbe(),
+          ),
+        ),
+      );
+      expect(scheduler.pending, hasLength(1));
+
+      await harness.pump(const Duration(seconds: 3));
+      expect(harness.lastFrameText, contains('ticks=0'));
+
+      enabled.set(false);
+      await harness.pump();
+      expect(scheduler.pending, isEmpty);
+
+      enabled.set(true);
+      await harness.pump();
+      await harness.pump();
+
+      // Exactly one catch-up tick for the three missed periods, then re-armed.
+      expect(harness.lastFrameText, contains('ticks=1'));
+      expect(scheduler.pending, hasLength(1));
+    });
+
+    test(
+      'didUpdateComponent recreates the ticker when period changes',
+      () async {
+        final period = _MutableValue<Duration>(const Duration(seconds: 1));
+        final seen = <Ticker>[];
+        await harness.mount(
+          nocterm.ValueListenableBuilder<Duration>(
+            valueListenable: period,
+            builder: (context, value, child) => TickerScope(
+              period: value,
+              clock: now,
+              schedule: scheduler.schedule,
+              child: nocterm.Column(children: [_TickProbe(record: seen.add)]),
+            ),
+          ),
+        );
+        final before = seen.last;
+        expect(scheduler.pending.single.delay, const Duration(seconds: 1));
+
+        period.set(const Duration(seconds: 2));
+        await harness.pump();
+        await harness.pump();
+
+        expect(before.isDisposed, isTrue);
+        expect(seen.last, isNot(same(before)));
+        // The new ticker anchors its grid at the update, so the pending tick is
+        // a full new period away.
+        expect(scheduler.pending.single.delay, const Duration(seconds: 2));
+      },
+    );
+
+    test('of throws a descriptive StateError outside a scope', () async {
+      Object? caught;
+      await harness.mount(_OrphanProbe(capture: (error) => caught = error));
+
+      expect(
+        caught,
+        isA<StateError>().having(
+          (error) => error.message,
+          'message',
+          contains('TickerScope.of'),
+        ),
+      );
     });
   });
 }

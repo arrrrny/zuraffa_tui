@@ -61,11 +61,13 @@ class Ticker {
     bool enabled = true,
     DateTime Function()? clock,
     TickerSchedule? schedule,
-  }) : assert(period > Duration.zero, 'period must be positive'),
-       _clock = clock ?? DateTime.now,
+  }) : _clock = clock ?? DateTime.now,
        _schedule = schedule ?? _scheduleWithTimer,
        _enabled = enabled,
        _origin = (clock ?? DateTime.now)() {
+    if (period <= Duration.zero) {
+      throw ArgumentError.value(period, 'period', 'must be positive');
+    }
     _lastTickAt = _origin;
     _deadline = _origin.add(period);
     if (_enabled) _scheduleNext();
@@ -120,13 +122,16 @@ class Ticker {
 
   void _resume() {
     final now = _clock();
-    if (now.difference(_lastTickAt) >= period) {
+    final caughtUp = now.difference(_lastTickAt) >= period;
+    if (caughtUp) {
       _tickCount++;
       _lastTickAt = now;
-      onTick();
     }
     _skipElapsedGridPoints(now);
     _scheduleNext();
+    // Call back last, like [_fire], so a throwing [onTick] cannot leave the
+    // cadence unarmed.
+    if (caughtUp) onTick();
   }
 
   void _fire() {
@@ -217,8 +222,13 @@ class TickerScope extends nocterm.StatefulComponent {
   static Ticker of(nocterm.BuildContext context) {
     final data = context
         .dependOnInheritedComponentOfExactType<_TickerScopeData>();
-    assert(data != null, 'No TickerScope found in context');
-    return data!.ticker;
+    if (data == null) {
+      throw StateError(
+        'TickerScope.of: no TickerScope above this context. '
+        'Wrap the subtree that reads the ticker in a TickerScope.',
+      );
+    }
+    return data.ticker;
   }
 
   /// The shared ticker without registering a dependency, or `null` when no
