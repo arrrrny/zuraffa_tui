@@ -9,7 +9,7 @@ import 'package:zuraffa_tui/src/widgets/command_builder.dart';
 
 import '../../helpers/tui_harness.dart';
 
-class _CountingFlashHost extends FlashHost {
+class _CountingFlashNotifier extends FlashNotifier {
   int added = 0;
   int removed = 0;
 
@@ -151,7 +151,7 @@ void main() {
     test('renders the live flash message above the settled state', () async {
       final harness = TuiHarness(size: const nocterm.Size(40, 6));
       addTearDown(harness.dispose);
-      final flash = FlashHost();
+      final flash = FlashNotifier();
       addTearDown(flash.dispose);
       final command = TuiCommand<int>(action: (_) async => 1);
 
@@ -165,7 +165,7 @@ void main() {
       await command.run();
       await harness.pumpAndSettle();
 
-      flash.show(const FlashMessage('saved!', kind: FlashKind.success));
+      flash.show(const FlashNotice('saved!', kind: FlashKind.success));
       await harness.pumpAndSettle();
 
       expect(harness.lastFrameText, contains('saved!'));
@@ -177,8 +177,8 @@ void main() {
       addTearDown(harness.dispose);
       final commandA = _CountingCommand();
       final commandB = _CountingCommand();
-      final flashA = _CountingFlashHost();
-      final flashB = _CountingFlashHost();
+      final flashA = _CountingFlashNotifier();
+      final flashB = _CountingFlashNotifier();
       addTearDown(flashA.dispose);
       addTearDown(flashB.dispose);
       late void Function() swap;

@@ -44,6 +44,24 @@ void main() {
     });
   });
 
+  group('clipTail (issue #9)', () {
+    test('keeps the suffix that fits', () {
+      expect(clipTail('abcdef', 3), 'def');
+      expect(clipTail('abc', 5), 'abc');
+      expect(clipTail('abc', 3), 'abc');
+    });
+
+    test('never splits a wide character', () {
+      expect(clipTail('界界', 3), '界');
+      expect(displayWidth(clipTail('界界', 3)), 2);
+    });
+
+    test('returns empty for a non-positive width', () {
+      expect(clipTail('abc', 0), '');
+      expect(clipTail('abc', -1), '');
+    });
+  });
+
   group('clip (issue #22)', () {
     test('keeps text that fits', () {
       expect(clip('abc', 5), 'abc');

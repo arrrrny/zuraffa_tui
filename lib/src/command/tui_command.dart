@@ -45,7 +45,7 @@ class TuiCommand<T> {
     required Future<T> Function(CancellationToken token) action,
     this.policy = CommandRunPolicy.ignore,
     TuiCommandRegistry? registry,
-    FlashHost? flash,
+    FlashNotifier? flash,
     String Function(T value)? successMessage,
     String Function(Object error)? failureMessage,
   }) : _action = action,
@@ -56,7 +56,7 @@ class TuiCommand<T> {
 
   final Future<T> Function(CancellationToken token) _action;
   final TuiCommandRegistry? _registry;
-  final FlashHost? _flash;
+  final FlashNotifier? _flash;
   final String Function(T value)? _successMessage;
   final String Function(Object error)? _failureMessage;
 
@@ -199,7 +199,7 @@ class TuiCommand<T> {
     if (flash == null) return;
     try {
       final message = text();
-      if (message != null) flash.show(FlashMessage(message, kind: kind));
+      if (message != null) flash.show(FlashNotice(message, kind: kind));
     } catch (_) {
       // A throwing mapper only loses its flash.
     }

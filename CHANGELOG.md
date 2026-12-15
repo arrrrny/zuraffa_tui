@@ -1,5 +1,26 @@
 ## Unreleased
 
+Footer widgets (issue #9):
+- Add `StatusBar`: left / centre / right slots painted with the theme's
+  severity colors, clipped by display width (the right slot keeps the tail),
+  with a `compact` mode that packs the centre slot against the left one and a
+  `NO_COLOR` degradation that keeps terminal emphasis.
+- Add `KeyHintBar`: `(keys, label)` pairs rendered as `[a] assign`, clipped
+  from the right with an overflow marker instead of wrapping.
+- Add `ContextKeyHints`: merges a screen's bindings with the active overlay's
+  (overlay first, shadowing the screen) so the hint bar matches the live key
+  map; `ContextKeyHints.fromKeyMap` reads it off a `KeyMap`'s active scopes.
+Overlay and modal layer with focus trapping (issue #6):
+- Add `OverlayHost` / `OverlayHostController`: a LIFO stack of overlays above
+  the root screen (`push` / `pop` / `popAll`), a dimmed background, top-first
+  key routing, Escape-to-dismiss (overridable per entry) and unhandled keys
+  absorbed so nothing leaks to the screen underneath.
+- Focus is restored on pop by construction: the background stays mounted and
+  is only key-blocked, so the widget that had focus keeps it.
+- Add `ConfirmDialog`: title, message, confirm/cancel labels and callbacks,
+  built on the host; Tab or left/right move focus, Enter/Space activates the
+  focused button, Escape cancels.
+
 Dependency / family tree navigation (issue #14):
 - Add `TreeView<T>`: a keyboard-navigable tree over visible rows with an
   expanded set, per-node status badges (`TreeStatus.open` / `locked` /
