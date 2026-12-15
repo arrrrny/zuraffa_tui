@@ -28,6 +28,7 @@ import 'package:zuraffa_core/runtime.dart';
 
 import 'ports.dart';
 
+export 'http_stream_source.dart';
 export 'ports.dart';
 
 /// The renderable state a [Binding] exposes to its owning screen.

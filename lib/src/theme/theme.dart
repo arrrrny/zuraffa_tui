@@ -9,20 +9,31 @@ library;
 
 import 'package:meta/meta.dart';
 
+import '../terminal/capabilities.dart';
+
 /// A semantic color token in the TUI theme vocabulary.
 ///
 /// Each token maps to a foreground/background pair (ANSI 256-color or
-/// truecolor hex). Tokens are *semantic* — apps refer to "primary",
-/// "success", "warning" rather than raw ANSI codes so a theme can be
-/// re-skinned without touching screen code.
+/// truecolor hex) plus terminal emphasis attributes. Tokens are *semantic* —
+/// apps refer to "primary", "success", "warning" rather than raw ANSI codes so
+/// a theme can be re-skinned without touching screen code.
 @immutable
 class TuiColor {
-  const TuiColor(this.fg, this.bg, {this.bold = false, this.italic = false});
+  const TuiColor(
+    this.fg,
+    this.bg, {
+    this.bold = false,
+    this.italic = false,
+    this.dim = false,
+    this.reverse = false,
+  });
 
-  /// Foreground color (hex, e.g. `#1f6feb`).
+  /// Foreground color (hex, e.g. `#1f6feb`), or empty for the terminal
+  /// default.
   final String fg;
 
-  /// Background color (hex, e.g. `#0d1117`).
+  /// Background color (hex, e.g. `#0d1117`), or empty for the terminal
+  /// default.
   final String bg;
 
   /// Bold emphasis flag.
@@ -30,6 +41,48 @@ class TuiColor {
 
   /// Italic emphasis flag.
   final bool italic;
+
+  /// Dim (faint) emphasis flag.
+  final bool dim;
+
+  /// Reverse-video emphasis flag.
+  final bool reverse;
+
+  /// Whether this token carries any color (as opposed to emphasis only).
+  bool get hasColor => fg.isNotEmpty || bg.isNotEmpty;
+
+  /// The SGR reset sequence.
+  static const String reset = '\x1b[0m';
+
+  /// The opening SGR sequence for this token at the terminal's
+  /// [capabilities] color depth.
+  ///
+  /// Color codes are downgraded to 256-color or the 16 ANSI colors as
+  /// needed, dropped entirely when the terminal has no color, and emphasis
+  /// (bold / dim / italic / reverse) is always kept. Returns an empty string
+  /// for a plain token.
+  String toAnsi(TuiCapabilities capabilities) {
+    final codes = <String>[];
+    if (capabilities.supportsColor && hasColor) {
+      if (fg.isNotEmpty) {
+        codes.add(_colorAnsi(fg, capabilities.color, background: false));
+      }
+      if (bg.isNotEmpty) {
+        codes.add(_colorAnsi(bg, capabilities.color, background: true));
+      }
+    }
+    if (bold) codes.add('\x1b[1m');
+    if (dim) codes.add('\x1b[2m');
+    if (italic) codes.add('\x1b[3m');
+    if (reverse) codes.add('\x1b[7m');
+    return codes.where((code) => code.isNotEmpty).join();
+  }
+
+  /// Renders [text] with this token's SGR codes, resetting afterwards.
+  String apply(String text, TuiCapabilities capabilities) {
+    final codes = toAnsi(capabilities);
+    return codes.isEmpty ? text : '$codes$text$reset';
+  }
 
   @override
   bool operator ==(Object other) =>
@@ -39,14 +92,112 @@ class TuiColor {
           fg == other.fg &&
           bg == other.bg &&
           bold == other.bold &&
-          italic == other.italic;
+          italic == other.italic &&
+          dim == other.dim &&
+          reverse == other.reverse;
 
   @override
-  int get hashCode => Object.hash(fg, bg, bold, italic);
+  int get hashCode => Object.hash(fg, bg, bold, italic, dim, reverse);
 
   @override
   String toString() =>
-      'TuiColor(fg: $fg, bg: $bg, bold: $bold, italic: $italic)';
+      'TuiColor(fg: $fg, bg: $bg, bold: $bold, italic: $italic, '
+      'dim: $dim, reverse: $reverse)';
+}
+
+/// Parses `#rrggbb` / `#rgb` into a packed RGB int, or `null` when invalid.
+int? _parseHex(String value) {
+  var hex = value.trim();
+  if (hex.startsWith('#')) hex = hex.substring(1);
+  if (hex.length == 3) {
+    hex = hex.split('').map((char) => '$char$char').join();
+  }
+  if (hex.length != 6) return null;
+  return int.tryParse(hex, radix: 16);
+}
+
+String _colorAnsi(String hex, TuiColorDepth depth, {required bool background}) {
+  final rgb = _parseHex(hex);
+  if (rgb == null) return '';
+  final r = (rgb >> 16) & 0xFF;
+  final g = (rgb >> 8) & 0xFF;
+  final b = rgb & 0xFF;
+
+  switch (depth) {
+    case TuiColorDepth.trueColor:
+      return background ? '\x1b[48;2;$r;$g;${b}m' : '\x1b[38;2;$r;$g;${b}m';
+    case TuiColorDepth.ansi256:
+      final index = _ansi256Index(r, g, b);
+      return background ? '\x1b[48;5;${index}m' : '\x1b[38;5;${index}m';
+    case TuiColorDepth.ansi16:
+      final index = _ansi16Index(r, g, b);
+      final code = index < 8
+          ? (background ? 40 + index : 30 + index)
+          : (background ? 100 + index - 8 : 90 + index - 8);
+      return '\x1b[${code}m';
+    case TuiColorDepth.none:
+      return '';
+  }
+}
+
+const _cubeLevels = <int>[0, 95, 135, 175, 215, 255];
+
+int _cubeIndex(int channel) {
+  var best = 0;
+  var bestDistance = 1 << 30;
+  for (var i = 0; i < _cubeLevels.length; i++) {
+    final distance = (channel - _cubeLevels[i]).abs();
+    if (distance < bestDistance) {
+      bestDistance = distance;
+      best = i;
+    }
+  }
+  return best;
+}
+
+int _ansi256Index(int r, int g, int b) {
+  if (r == g && g == b) {
+    if (r < 8) return 16;
+    if (r > 248) return 231;
+    return 232 + ((r - 8) / 10).round().clamp(0, 23);
+  }
+  return 16 + 36 * _cubeIndex(r) + 6 * _cubeIndex(g) + _cubeIndex(b);
+}
+
+const _ansi16Palette = <List<int>>[
+  [0, 0, 0],
+  [128, 0, 0],
+  [0, 128, 0],
+  [128, 128, 0],
+  [0, 0, 128],
+  [128, 0, 128],
+  [0, 128, 128],
+  [192, 192, 192],
+  [128, 128, 128],
+  [255, 0, 0],
+  [0, 255, 0],
+  [255, 255, 0],
+  [0, 0, 255],
+  [255, 0, 255],
+  [0, 255, 255],
+  [255, 255, 255],
+];
+
+int _ansi16Index(int r, int g, int b) {
+  var best = 0;
+  var bestDistance = 1 << 30;
+  for (var i = 0; i < _ansi16Palette.length; i++) {
+    final color = _ansi16Palette[i];
+    final distance =
+        (r - color[0]).abs() * (r - color[0]).abs() +
+        (g - color[1]).abs() * (g - color[1]).abs() +
+        (b - color[2]).abs() * (b - color[2]).abs();
+    if (distance < bestDistance) {
+      bestDistance = distance;
+      best = i;
+    }
+  }
+  return best;
 }
 
 /// Text emphasis levels (FR-005: "emphasis" vocabulary).
@@ -213,6 +364,51 @@ class ZuraffaTuiTheme {
       info: TuiColor('#58a6ff', '#0d1117'),
     ),
   );
+
+  /// This theme degraded to what [capabilities] can render (issue #22).
+  ///
+  /// On a color-capable terminal the theme is returned unchanged. Without
+  /// color (NO_COLOR / TERM=dumb), every semantic token collapses to terminal
+  /// emphasis instead: headings stay bold, muted text goes dim, and selection /
+  /// warning / error tokens go reverse-video so they remain distinguishable in
+  /// monochrome. Glyph fallback is [TuiGlyphs.forCapabilities]'s job.
+  ZuraffaTuiTheme degrade(TuiCapabilities capabilities) {
+    if (capabilities.supportsColor) return this;
+
+    TuiColor mono(
+      TuiColor token, {
+      bool bold = false,
+      bool dim = false,
+      bool reverse = false,
+    }) => TuiColor(
+      '',
+      '',
+      bold: token.bold || bold,
+      italic: token.italic,
+      dim: token.dim || dim,
+      reverse: token.reverse || reverse,
+    );
+
+    return ZuraffaTuiTheme(
+      primary: mono(primary, bold: true),
+      secondary: mono(secondary),
+      accent: mono(accent, reverse: true),
+      background: mono(background),
+      emphasis: TuiEmphasis(
+        high: mono(emphasis.high, bold: true),
+        medium: mono(emphasis.medium),
+        low: mono(emphasis.low, dim: true),
+        muted: mono(emphasis.muted, dim: true),
+      ),
+      spacing: spacing,
+      status: TuiStatusColors(
+        success: mono(status.success, bold: true),
+        warning: mono(status.warning, reverse: true),
+        error: mono(status.error, bold: true, reverse: true),
+        info: mono(status.info, dim: true),
+      ),
+    );
+  }
 
   @override
   bool operator ==(Object other) =>

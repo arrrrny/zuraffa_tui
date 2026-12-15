@@ -9,6 +9,8 @@ App shell and screen router (issue #16):
   overlays, and `--route` deep links through `TuiApp.fromConfig` /
   `TuiEntry`.
 
+- Documented the `equatable` 2 vs 3 conflict with `zuraffa_codegen` and the
+  verified `dependency_overrides: equatable: ^3.0.0` workaround (#32).
 - `TuiEntry` CLI entry scaffold (#25): `-h` / `--help` / `--version` work off a
   TTY, a piped stdout is refused with an actionable message and a non-zero
   exit, SIGINT / SIGTERM shut down cooperatively (final frame flush, tracked
@@ -28,6 +30,20 @@ App config and file logging (issue #24):
 - `ZuraffaTui.run(..., config: ...)` installs the logger, publishes the config
   and logger on the `ZfaContext` metadata (`context.tuiConfig` /
   `context.tuiLog`), and answers `--help` before booting the terminal.
+
+NO_COLOR/ASCII fallback and display-width aware layout (issue #22):
+- Add `TuiCapabilities` (`detect(env)` / `current`) modelling color depth
+  (`trueColor` / `ansi256` / `ansi16` / `none`), Unicode, mouse and OSC 8
+  support, honoring `NO_COLOR`, `TERM=dumb`, `FORCE_COLOR`, `COLORTERM`, `TERM`
+  and the locale (`ZURAFFA_TUI_ASCII` forces the ASCII fallback).
+- Add `TuiGlyphs` (`unicode` / `ascii` vocabularies, `forCapabilities`,
+  `toAscii`) and the display-width text helpers `displayWidth`, `clip`, `pad`,
+  `fit` and `wrap`.
+- `TuiColor` gains `dim` / `reverse` emphasis plus `toAnsi(caps)` / `apply`;
+  `ZuraffaTuiTheme.degrade(caps)` collapses semantic tokens to
+  bold/dim/reverse on terminals without color. `Table` and `SelectableList`
+  measure cells instead of `String.length`, and `Progress` renders
+  capability-matched bar glyphs.
 
 v8 kernel migration (issue #4) — **BREAKING**:
 - Depend on `zuraffa_core: ^8.0.0-dev.33`; drop `zuraffa` and `get_it`.
