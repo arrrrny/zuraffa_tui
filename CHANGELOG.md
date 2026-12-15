@@ -10,6 +10,7 @@ Footer widgets (issue #9):
 - Add `ContextKeyHints`: merges a screen's bindings with the active overlay's
   (overlay first, shadowing the screen) so the hint bar matches the live key
   map; `ContextKeyHints.fromKeyMap` reads it off a `KeyMap`'s active scopes.
+
 Dependency / family tree navigation (issue #14):
 - Add `TreeView<T>`: a keyboard-navigable tree over visible rows with an
   expanded set, per-node status badges (`TreeStatus.open` / `locked` /
