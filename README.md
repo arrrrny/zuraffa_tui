@@ -145,7 +145,7 @@ await ZuraffaTui.run(app);
 | Runtime | Boot a TUI and restore the terminal on every exit path | `ZuraffaTui.run`, `TuiEntry` |
 | App shell | Route table, navigation stack, shared session state, overlay host | `TuiApp`, `TuiSessionScope` |
 | Key map | Layered scopes, prefix sequences, digit slots, live hints | `KeyMap`, `KeyScope`, `KeyBindings` |
-| Widgets | Table, selectable list, sidebar/detail split, resizable split pane, progress, scroll, grid, links | `Table`, `SelectableList`, `SidebarDetail`, `SplitPane`, `Progress`, `Scrollable`, `GridView`, `LinkText` |
+| Widgets | Table, selectable list, sidebar/detail split, resizable split pane, progress, scroll, grid, links, overlay/modal host | `Table`, `SelectableList`, `SidebarDetail`, `SplitPane`, `Progress`, `Scrollable`, `GridView`, `LinkText`, `OverlayHost`, `ConfirmDialog` |
 | Theme | Semantic colors, emphasis and spacing tokens | `ZuraffaTuiTheme` |
 | Logging | File-backed diagnostics that never touch the screen | `TuiLog` |
 | Module | Compose the runtime as a v8 `ZfaModule` | `TuiModule` |
