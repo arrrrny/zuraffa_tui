@@ -20,7 +20,20 @@ library;
 
 // Primitive + layout primitives (FR-004).
 export 'package:nocterm/nocterm.dart'
-    show Text, SizedBox, Row, Column, Center, Divider, Spacer, Stack, Scrollbar;
+    show
+        Text,
+        SizedBox,
+        Row,
+        Column,
+        Center,
+        Divider,
+        Spacer,
+        Stack,
+        Scrollbar,
+        TextStyle,
+        Color,
+        FontWeight,
+        FontStyle;
 
 // Standard interactive widgets (FR-004).
 export 'package:nocterm/nocterm.dart'
@@ -28,6 +41,8 @@ export 'package:nocterm/nocterm.dart'
 
 // Zuraffa-specific widget additions.
 export 'package:zuraffa_tui/src/widgets/table.dart' show Table;
+export 'package:zuraffa_tui/src/widgets/data_table.dart'
+    show DataTable, DataTableColumn, DataTableCell;
 export 'package:zuraffa_tui/src/widgets/progress.dart' show Progress;
 export 'package:zuraffa_tui/src/widgets/container.dart' show Container;
 export 'package:zuraffa_tui/src/widgets/scrollable.dart' show Scrollable;
@@ -39,6 +54,16 @@ export 'package:zuraffa_tui/src/widgets/selectable_list.dart'
 export 'package:zuraffa_tui/src/widgets/sidebar_detail.dart' show SidebarDetail;
 export 'package:zuraffa_tui/src/widgets/split_pane.dart'
     show SplitPane, SplitPaneFocus, SplitPaneSizing;
+
+// Streaming log viewer with follow + search (issue #12).
+export 'package:zuraffa_tui/src/widgets/log_viewer.dart'
+    show
+        LogBuffer,
+        LogLine,
+        LogLineParser,
+        LogLineParsers,
+        LogSeverity,
+        LogViewer;
 
 // Terminal link / clipboard widget (issue #21).
 export 'package:zuraffa_tui/src/widgets/link_text.dart' show LinkText;
@@ -58,3 +83,7 @@ export 'package:zuraffa_tui/src/widgets/key_hint_bar.dart'
     show KeyHintBar, KeyHintEntry;
 export 'package:zuraffa_tui/src/widgets/status_bar.dart'
     show StatusBar, StatusItem, TuiSeverity;
+
+// Async command runtime (issue #15).
+export 'package:zuraffa_tui/src/widgets/command_builder.dart'
+    show CommandBuilder;
