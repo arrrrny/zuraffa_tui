@@ -23,5 +23,8 @@ export 'src/input/key_bindings.dart';
 export 'src/logging/tui_log.dart';
 export 'src/module/tui_module.dart';
 export 'src/runtime/zuraffa_tui.dart';
+export 'src/terminal/capabilities.dart';
+export 'src/terminal/glyphs.dart';
+export 'src/text/display_width.dart';
 export 'src/theme/theme.dart';
 export 'src/widgets/widgets.dart';

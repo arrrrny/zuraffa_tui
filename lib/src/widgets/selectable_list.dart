@@ -1,5 +1,7 @@
 import 'package:nocterm/nocterm.dart' as nocterm;
 
+import '../text/display_width.dart';
+
 /// A keyboard-navigable single-selection list for Zuraffa TUIs (issue #2).
 ///
 /// This is the sessions-list building block a vibe-style TUI is built from:
@@ -89,9 +91,11 @@ class _SelectableListState extends nocterm.State<SelectableList> {
     final rows = <nocterm.Component>[];
     for (var i = 0; i < component.items.length; i++) {
       final selected = i == _index;
+      // Align by display width: a wide pointer glyph occupies two cells but
+      // may be one code unit (issue #22).
       final prefix = selected
           ? component.pointer
-          : ' ' * component.pointer.length;
+          : ' ' * displayWidth(component.pointer);
       rows.add(nocterm.Text('$prefix${component.items[i]}'));
     }
     return nocterm.Focusable(
