@@ -1,10 +1,3 @@
-## 8.0.0-dev.40
-
-- v8 lockstep: package version `8.0.0-dev.40`, `zuraffa_core: ^8.0.0-dev.40`.
-- CI governance: strict `analysis_options.yaml`, `dart_test.yaml`
-  (`concurrency: 2`), the `api.txt` public-API golden, and the
-  `zuraffa_mutation_gate` 100% mutation gate.
-
 ## Unreleased
 
 Footer widgets (issue #9):
@@ -132,6 +125,13 @@ v8 kernel migration (issue #4) — **BREAKING**:
   `StreamPortBinding`/`RequestPortBinding` replace the v7 use-case bindings.
 - Removed the TDD theater replay CLI: it depended on v7 `zuraffa` tdd internals
   that v8 no longer ships (`zfa tdd` now exposes `verify` only).
+
+## 8.0.0-dev.40
+
+- v8 lockstep: package version `8.0.0-dev.40`, `zuraffa_core: ^8.0.0-dev.40`.
+- CI governance: strict `analysis_options.yaml`, `dart_test.yaml`
+  (`concurrency: 2`), the `api.txt` public-API golden, and the
+  `zuraffa_mutation_gate` 100% mutation gate.
 
 ## 7.6.1 - 2026-11-20
 
