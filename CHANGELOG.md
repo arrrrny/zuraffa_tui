@@ -126,6 +126,13 @@ v8 kernel migration (issue #4) — **BREAKING**:
 - Removed the TDD theater replay CLI: it depended on v7 `zuraffa` tdd internals
   that v8 no longer ships (`zfa tdd` now exposes `verify` only).
 
+## 8.0.0-dev.40
+
+- v8 lockstep: package version `8.0.0-dev.40`, `zuraffa_core: ^8.0.0-dev.40`.
+- CI governance: strict `analysis_options.yaml`, `dart_test.yaml`
+  (`concurrency: 2`), the `api.txt` public-API golden, and the
+  `zuraffa_mutation_gate` 100% mutation gate.
+
 ## 7.6.1 - 2026-11-20
 
 7.6.1: pub.dev score improvements across the fleet — added a pana-recognized example/README.md to 12 packages (zuraffa_observability, session, storage, graphql, minio, tui, ffi, vendure, flutter, inappwebview, ocr, purchase); cleared all analyzer infos in zuraffa and zuraffa_flutter (deprecated flutter/material.dart -> material_ui, withOpacity -> withValues) for 50/50 static analysis.

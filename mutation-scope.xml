@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  mutation-scope.xml - the 100% mutation gate's sweep config.
+
+  Scope grows one verified file at a time: a file enters only when its
+  sweep is 100% (a survivor is a test gap to close, never an entry to
+  drop). Every hand-written lib source is a candidate; the ones listed
+  here are the rows whose sweeps are green.
+
+  The <command> is the union of the scoped files' mirror tests: a mutant
+  is killed by the tests that own its file, not by the unrelated suite.
+
+  Run from the package root:
+    bash scripts/mutation_gate.sh --run mutation-scope.xml
+-->
+<mutations version="1.2">
+  <files>
+    <file>lib/src/terminal/hyperlink.dart</file>
+    <file>lib/src/terminal/url_opener.dart</file>
+  </files>
+  <commands>
+    <command group="test" expected-return="0" working-directory="." timeout="120">dart test -j 2 test/src/terminal/hyperlink_test.dart test/src/terminal/url_opener_test.dart</command>
+  </commands>
+</mutations>

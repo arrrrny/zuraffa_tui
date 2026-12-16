@@ -417,7 +417,7 @@ class _LogViewerState extends nocterm.State<LogViewer> {
       _needle = query.toLowerCase();
       _rebuildMatches();
     });
-    if (!_matches.isEmpty) _scrollToLine(_matches[_matchIndex]);
+    if (_matches.isNotEmpty) _scrollToLine(_matches[_matchIndex]);
   }
 
   void _startSearch() {

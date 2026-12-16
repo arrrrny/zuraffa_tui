@@ -24,12 +24,13 @@ tree (~25 transitive packages, including `equatable ^2`, which conflicted with
 
 ## Install
 
-The `v8` API documented in this README ships in the next `zuraffa_tui`
-release; `7.6.1` is the current published version (the v7 surface).
+The `v8` API documented in this README ships on the upcoming `8.0.0-dev`
+line; `7.6.1` is the current published version (the v7 surface). This
+repository is cut at `8.0.0-dev.40`.
 
 ```yaml
 dependencies:
-  zuraffa_core: ^8.0.0-dev.33
+  zuraffa_core: ^8.0.0-dev.40
   zuraffa_tui: ^7.6.1
 ```
 

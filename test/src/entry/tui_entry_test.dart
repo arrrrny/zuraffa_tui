@@ -369,7 +369,7 @@ void main() {
         final journal = <String>[];
         terminal = _FakeTerminal(journal: journal);
         final write = Completer<void>();
-        write.future.then((_) => journal.add('write-settled'));
+        unawaited(write.future.then((_) => journal.add('write-settled')));
         final entryWithWrite = entry();
         entryWithWrite.trackWrite(write.future);
         Timer(const Duration(milliseconds: 5), write.complete);

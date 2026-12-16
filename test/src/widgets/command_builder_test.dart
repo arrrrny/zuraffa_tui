@@ -140,7 +140,7 @@ void main() {
           running: (_) => const nocterm.Text('working…'),
         ),
       );
-      command.run();
+      unawaited(command.run());
       await harness.pumpAndSettle();
 
       expect(harness.lastFrameText, contains('working…'));
