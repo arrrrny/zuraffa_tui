@@ -121,8 +121,8 @@ class _CapturingContext extends ZfaContext {
   final List<Map<String, Object>> captured = [];
 
   @override
-  ZfaContext child({Map<String, Object>? metadata}) {
+  ZfaContext child({Map<String, Object>? metadata, ZfaPrincipal? principal}) {
     captured.add(metadata ?? const {});
-    return super.child(metadata: metadata);
+    return super.child(metadata: metadata, principal: principal);
   }
 }
