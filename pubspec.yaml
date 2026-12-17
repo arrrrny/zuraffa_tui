@@ -35,3 +35,9 @@ dev_dependencies:
 # dependency_overrides are stripped on publish.
 dependency_overrides:
   xml: 7.1.0
+  # In the meantime, nocterm resolves from the branch that allows equatable
+  # 3.x (Norbert515/nocterm#110) so consumers pinning equatable ^3 work.
+  nocterm:
+    git:
+      url: https://github.com/arrrrny/nocterm.git
+      ref: fix/equatable-3
