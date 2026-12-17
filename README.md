@@ -203,7 +203,7 @@ Future<void> main(List<String> args) async {
 
 | Flag | Environment | Default |
 | --- | --- | --- |
-| `--pool-url` | `ZURAFFA_TUI_POOL_URL` | `http://127.0.0.1:8888` |
+| `--pool-url` | `ZURAFFA_TUI_POOL_URL` | `https://127.0.0.1:8888` |
 | `--token-source` | `ZURAFFA_TUI_TOKEN_SOURCE` | `env` |
 | `--refresh-period` | `ZURAFFA_TUI_REFRESH_PERIOD` | `1s` |
 | `--theme` | `ZURAFFA_TUI_THEME` | `default` |
