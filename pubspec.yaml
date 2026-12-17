@@ -1,6 +1,6 @@
 name: zuraffa_tui
 description: Terminal UI toolkit for Zuraffa - declarative widgets, layout primitives, and interactive components for building rich Dart CLI tools.
-version: 8.0.0-dev.46
+version: 8.0.0-dev.47
 homepage: https://zuraffa.com
 repository: https://github.com/arrrrny/zuraffa_tui
 issue_tracker: https://github.com/arrrrny/zuraffa_tui/issues
