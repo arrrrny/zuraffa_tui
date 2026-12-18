@@ -1,4 +1,4 @@
-import 'package:nocterm/nocterm.dart' as nocterm;
+import 'package:nocterm_plus/nocterm.dart' as nocterm;
 
 import '../text/display_width.dart';
 import 'form.dart';

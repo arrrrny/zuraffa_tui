@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:nocterm/nocterm.dart' as nocterm;
+import 'package:nocterm_plus/nocterm.dart' as nocterm;
 import 'package:test/test.dart';
 import 'package:zuraffa_tui/src/command/command_state.dart';
 import 'package:zuraffa_tui/src/command/flash_host.dart';

@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:nocterm/nocterm.dart';
+import 'package:nocterm_plus/nocterm.dart';
 import 'package:test/test.dart';
 
 import 'project_root.dart';

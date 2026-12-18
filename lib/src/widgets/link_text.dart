@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:nocterm/nocterm.dart' as nocterm;
+import 'package:nocterm_plus/nocterm.dart' as nocterm;
 
 import '../terminal/clipboard.dart';
 import '../terminal/hyperlink.dart';

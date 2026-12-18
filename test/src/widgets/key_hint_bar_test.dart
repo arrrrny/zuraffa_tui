@@ -1,4 +1,4 @@
-import 'package:nocterm/nocterm.dart';
+import 'package:nocterm_plus/nocterm.dart';
 import 'package:test/test.dart';
 import 'package:zuraffa_tui/src/input/context_key_hints.dart';
 import 'package:zuraffa_tui/src/terminal/capabilities.dart';

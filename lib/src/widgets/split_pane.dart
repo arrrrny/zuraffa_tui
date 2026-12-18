@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:nocterm/nocterm.dart' as nocterm;
+import 'package:nocterm_plus/nocterm.dart' as nocterm;
 
 /// How a [SplitPane]'s size is expressed.
 enum SplitPaneSizing {

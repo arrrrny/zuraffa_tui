@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:nocterm/nocterm.dart' as nocterm;
+import 'package:nocterm_plus/nocterm.dart' as nocterm;
 
 /// Terminal mouse reporting, opt-in for Zuraffa TUIs (issue #20).
 ///

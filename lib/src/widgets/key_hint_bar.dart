@@ -6,7 +6,7 @@
 library;
 
 import 'package:meta/meta.dart';
-import 'package:nocterm/nocterm.dart' as nocterm;
+import 'package:nocterm_plus/nocterm.dart' as nocterm;
 
 import '../terminal/capabilities.dart';
 import '../text/display_width.dart';

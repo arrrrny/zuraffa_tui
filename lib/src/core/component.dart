@@ -1,4 +1,4 @@
-import 'package:nocterm/nocterm.dart' as nocterm;
+import 'package:nocterm_plus/nocterm.dart' as nocterm;
 
 /// A declarative UI tree node for a Zuraffa TUI screen.
 ///

@@ -19,7 +19,7 @@
 library;
 
 // Primitive + layout primitives (FR-004).
-export 'package:nocterm/nocterm.dart'
+export 'package:nocterm_plus/nocterm.dart'
     show
         Text,
         SizedBox,
@@ -36,7 +36,7 @@ export 'package:nocterm/nocterm.dart'
         FontStyle;
 
 // Standard interactive widgets (FR-004).
-export 'package:nocterm/nocterm.dart'
+export 'package:nocterm_plus/nocterm.dart'
     show ListView, TextField, Focusable, FocusScope, Navigator, ProgressBar;
 
 // Zuraffa-specific widget additions.

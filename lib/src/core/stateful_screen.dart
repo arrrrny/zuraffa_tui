@@ -37,7 +37,7 @@
 /// ```
 library;
 
-import 'package:nocterm/nocterm.dart' as nocterm;
+import 'package:nocterm_plus/nocterm.dart' as nocterm;
 
 /// The immutable configuration for a stateful Zuraffa TUI screen.
 abstract class StatefulScreen extends nocterm.StatefulComponent {

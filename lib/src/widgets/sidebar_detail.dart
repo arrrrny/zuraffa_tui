@@ -1,4 +1,4 @@
-import 'package:nocterm/nocterm.dart' as nocterm;
+import 'package:nocterm_plus/nocterm.dart' as nocterm;
 
 /// A master-detail (sidebar + detail) split layout for Zuraffa TUIs (issue #2).
 ///

@@ -2,7 +2,7 @@
 /// session state and the overlay host (issue #16).
 library;
 
-import 'package:nocterm/nocterm.dart' as nocterm;
+import 'package:nocterm_plus/nocterm.dart' as nocterm;
 
 import '../command/command_registry.dart';
 import '../config/tui_config.dart';

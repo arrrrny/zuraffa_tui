@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:nocterm/nocterm.dart' as nocterm;
+import 'package:nocterm_plus/nocterm.dart' as nocterm;
 import 'package:zuraffa_core/runtime.dart';
 
 import 'package:zuraffa_tui/src/config/tui_config.dart';

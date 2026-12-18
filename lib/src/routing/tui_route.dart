@@ -2,7 +2,7 @@
 library;
 
 import 'package:meta/meta.dart';
-import 'package:nocterm/nocterm.dart' as nocterm;
+import 'package:nocterm_plus/nocterm.dart' as nocterm;
 
 /// Builds the screen for one resolved route request.
 ///

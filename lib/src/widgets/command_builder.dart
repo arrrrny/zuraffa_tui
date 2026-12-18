@@ -1,7 +1,7 @@
 /// A widget that renders a [TuiCommand]'s state (issue #15).
 library;
 
-import 'package:nocterm/nocterm.dart' as nocterm;
+import 'package:nocterm_plus/nocterm.dart' as nocterm;
 
 import '../command/command_state.dart';
 import '../command/flash_host.dart';

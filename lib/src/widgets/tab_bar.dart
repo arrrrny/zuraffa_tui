@@ -1,4 +1,4 @@
-import 'package:nocterm/nocterm.dart' as nocterm;
+import 'package:nocterm_plus/nocterm.dart' as nocterm;
 
 /// The horizontal tab strip of a [TabView] (issue #10).
 ///

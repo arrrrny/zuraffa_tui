@@ -1,4 +1,4 @@
-import 'package:nocterm/nocterm.dart' hide isEmpty;
+import 'package:nocterm_plus/nocterm.dart' hide isEmpty;
 import 'package:test/test.dart';
 
 import 'package:zuraffa_tui/src/widgets/widgets.dart';
