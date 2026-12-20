@@ -43,8 +43,12 @@ class TuiModule extends ZfaModule {
   final TtyGuard _ttyGuard;
   final bool _requireTty;
 
-  bool _started = false;
-  bool _stopped = false;
+  AsyncSlice<void> _lifecycle = AsyncSlice<void>.idle();
+
+  /// The module lifecycle as a v8 [AsyncSlice]: idle before [start],
+  /// loading while starting, ready once started, failed with the typed
+  /// failure when [start] fails. [stop] returns it to idle.
+  AsyncSlice<void> get lifecycle => _lifecycle;
 
   /// The theme this module injects into the session.
   ZuraffaTuiTheme get theme => _theme;
@@ -53,7 +57,7 @@ class TuiModule extends ZfaModule {
   KeyBindings get keys => _keys;
 
   /// Whether [start] has completed successfully (and [stop] has not run).
-  bool get isStarted => _started;
+  bool get isStarted => _lifecycle is AsyncSliceReady<void>;
 
   @override
   String get id => 'zuraffa_tui';
@@ -74,30 +78,37 @@ class TuiModule extends ZfaModule {
 
   @override
   Future<Result<void, AppFailure>> start(ZfaContext context) async {
-    if (_started) return const Ok<void, AppFailure>(null);
+    if (_lifecycle is AsyncSliceReady<void>) {
+      return const Ok<void, AppFailure>(null);
+    }
+    _lifecycle = AsyncSlice<void>.loading();
     try {
       context.throwIfCancelled();
       if (_requireTty) _ttyGuard.requireTty();
     } on ZfaContextAbortedException catch (aborted) {
+      _lifecycle = AsyncSlice<void>.failed(failure: aborted.failure);
       return Err<void, AppFailure>(aborted.failure);
     } on TuiNonTtyException catch (error) {
-      return Err<void, AppFailure>(
-        AppFailure.policyDenied(message: error.message, code: 'tui.non_tty'),
+      final failure = AppFailure.policyDenied(
+        message: error.message,
+        code: 'tui.non_tty',
       );
+      _lifecycle = AsyncSlice<void>.failed(failure: failure);
+      return Err<void, AppFailure>(failure);
     } on TuiException catch (error) {
-      return Err<void, AppFailure>(
-        AppFailure.unexpected(message: error.message, code: 'tui.engine_init'),
+      final failure = AppFailure.unexpected(
+        message: error.message,
+        code: 'tui.engine_init',
       );
+      _lifecycle = AsyncSlice<void>.failed(failure: failure);
+      return Err<void, AppFailure>(failure);
     }
-    _started = true;
-    _stopped = false;
+    _lifecycle = AsyncSlice<void>.ready(data: null, isRefreshing: false);
     return const Ok<void, AppFailure>(null);
   }
 
   @override
   Future<void> stop() async {
-    if (_stopped) return;
-    _stopped = true;
-    _started = false;
+    _lifecycle = AsyncSlice<void>.idle();
   }
 }
