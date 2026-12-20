@@ -212,7 +212,7 @@ void main() {
     test('config wires context, theme and keys into the runner', () async {
       final context = ZfaContext.root();
       final theme = ZuraffaTuiThemeDefaults.defaultTheme();
-      final keys = KeyBindings.defaults();
+      final keys = KeyBindingsBehavior.defaults();
       ZfaContext? seenContext;
       ZuraffaTuiTheme? seenTheme;
       KeyBindings? seenKeys;

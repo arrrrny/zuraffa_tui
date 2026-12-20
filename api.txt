@@ -13,6 +13,13 @@ package:zuraffa_tui/zuraffa_tui.dart:
   pad (function: String Function(String, int, {String fill = ' '}))
   parseHex (function: int? Function(String))
   wrap (function: List<String> Function(String, int))
+  $KeyBinding (class extends Object, abstract):
+    new (const constructor: $KeyBinding Function({required KeyAction action, required Set<String> keys}))
+    action (getter: KeyAction)
+    keys (getter: Set<String>)
+  $KeyBindings (class extends Object, abstract):
+    new (const constructor: $KeyBindings Function({required List<KeyBinding> bindings}))
+    bindings (getter: List<KeyBinding>)
   $TuiColor (class extends Object, abstract):
     new (const constructor: $TuiColor Function({required String bg, bool bold = false, bool dim = false, required String fg, bool italic = false, bool reverse = false}))
     bg (getter: String)
@@ -370,23 +377,66 @@ package:zuraffa_tui/zuraffa_tui.dart:
     navigateUp (enum constant: KeyAction)
     quit (enum constant: KeyAction)
     values (static const getter: List<KeyAction>)
-  KeyBinding (class extends Object, immutable):
-    new (const constructor: KeyBinding Function(KeyAction, Set<String>))
+  KeyBinding (class extends Object implements ZorphyValueBase, ZorphyBoundedWireEncodable, final):
+    actionPointer (static const getter: String = '/action')
+    descriptor (static const getter: ZorphyValueDescriptor<KeyBinding>)
+    keysPointer (static const getter: String = '/keys')
+    lenses (static const getter: KeyBindingLenses = KeyBindingLenses())
+    fromJson (static method: ZorphyBoundaryResult<KeyBinding> Function(Map<String, dynamic>))
+    fromWire (static method: ZorphyBoundaryResult<KeyBinding> Function(Map<String, Object?>, {int depth = 0, int maxDepth = 64, ZorphyWireMode mode = ZorphyWireMode.tolerant}))
+    resolvePath (static method: ZorphyLens<KeyBinding, Object?>? Function(String))
+    new (const constructor: KeyBinding Function({required KeyAction action, required Set<String> keys}))
+    fromTrusted (constructor: KeyBinding Function({required KeyAction action, required Set<String> keys}))
     action (getter: KeyAction)
+    copyWith (getter: KeyBindingCopyWith)
     hashCode (getter: int)
     keys (getter: Set<String>)
     == (method: bool Function(Object))
+    toJson (method: Map<String, dynamic> Function())
     toString (method: String Function())
-  KeyBindings (class extends Object, immutable):
-    new (const constructor: KeyBindings Function(Map<KeyAction, Set<String>>))
-    defaults (constructor: KeyBindings Function())
-    merge (constructor: KeyBindings Function({Map<KeyAction, Set<String>> appOverrides = {}, KeyBindings? defaults, Map<KeyAction, Set<String>> pluginOverrides = {}}))
+    toWire (method: Map<String, Object?> Function({int depth = 0, int maxDepth = 64}))
+  KeyBindingCopyWith (class extends Object, abstract, interface):
+    call (method: KeyBinding Function({KeyAction? action, Set<String>? keys}))
+  KeyBindingFields (class extends Object, abstract, final):
+    action (static const getter: ZorphyField<KeyBinding, KeyAction>)
+    all (static getter: List<ZorphyField<KeyBinding, Object?>>)
+    keys (static const getter: ZorphyField<KeyBinding, Set<String>>)
+  KeyBindingLenses (class extends Object, final):
+    new (const constructor: KeyBindingLenses Function())
+    action (getter: ZorphyLens<KeyBinding, KeyAction>)
+    keys (getter: ZorphyLens<KeyBinding, Set<String>>)
+  KeyBindingMockData (class extends Object):
+    list (static method: List<KeyBinding> Function({int count = 10}))
+    maybeSingle (static method: KeyBinding? Function({int depth = 0, int seed = 0}))
+    single (static method: KeyBinding Function({int depth = 0, int seed = 0}))
+  KeyBindings (class extends Object implements ZorphyValueBase, ZorphyBoundedWireEncodable, final):
+    bindingsPointer (static const getter: String = '/bindings')
+    descriptor (static const getter: ZorphyValueDescriptor<KeyBindings>)
+    lenses (static const getter: KeyBindingsLenses = KeyBindingsLenses())
+    fromJson (static method: ZorphyBoundaryResult<KeyBindings> Function(Map<String, dynamic>))
+    fromWire (static method: ZorphyBoundaryResult<KeyBindings> Function(Map<String, Object?>, {int depth = 0, int maxDepth = 64, ZorphyWireMode mode = ZorphyWireMode.tolerant}))
+    resolvePath (static method: ZorphyLens<KeyBindings, Object?>? Function(String))
+    new (const constructor: KeyBindings Function({required List<KeyBinding> bindings}))
+    fromTrusted (constructor: KeyBindings Function({required List<KeyBinding> bindings}))
+    bindings (getter: List<KeyBinding>)
+    copyWith (getter: KeyBindingsCopyWith)
     hashCode (getter: int)
     == (method: bool Function(Object))
-    actionFor (method: KeyAction? Function(String))
-    keysFor (method: Set<String> Function(KeyAction))
-    matches (method: bool Function(String, KeyAction))
+    toJson (method: Map<String, dynamic> Function())
     toString (method: String Function())
+    toWire (method: Map<String, Object?> Function({int depth = 0, int maxDepth = 64}))
+  KeyBindingsCopyWith (class extends Object, abstract, interface):
+    call (method: KeyBindings Function({List<KeyBinding>? bindings}))
+  KeyBindingsFields (class extends Object, abstract, final):
+    all (static getter: List<ZorphyField<KeyBindings, Object?>>)
+    bindings (static const getter: ZorphyField<KeyBindings, List<KeyBinding>>)
+  KeyBindingsLenses (class extends Object, final):
+    new (const constructor: KeyBindingsLenses Function())
+    bindings (getter: ZorphyLens<KeyBindings, List<KeyBinding>>)
+  KeyBindingsMockData (class extends Object):
+    list (static method: List<KeyBindings> Function({int count = 10}))
+    maybeSingle (static method: KeyBindings? Function({int depth = 0, int seed = 0}))
+    single (static method: KeyBindings Function({int depth = 0, int seed = 0}))
   KeyConflict (class extends Object, immutable):
     new (const constructor: KeyConflict Function({required String action, required String previousAction, required KeyScope scope, required String sequence}))
     action (getter: String)
@@ -1523,6 +1573,12 @@ package:zuraffa_tui/zuraffa_tui.dart:
     list (static method: List<ZuraffaTuiTheme> Function({int count = 10}))
     maybeSingle (static method: ZuraffaTuiTheme? Function({int depth = 0, int seed = 0}))
     single (static method: ZuraffaTuiTheme Function({int depth = 0, int seed = 0}))
+  KeyBindingsBehavior (extension on KeyBindings):
+    defaults (static method: KeyBindings Function())
+    merge (static method: KeyBindings Function({Map<KeyAction, Set<String>> appOverrides = {}, KeyBindings? defaults, Map<KeyAction, Set<String>> pluginOverrides = {}}))
+    actionFor (method: KeyAction? Function(String))
+    keysFor (method: Set<String> Function(KeyAction))
+    matches (method: bool Function(String, KeyAction))
   TuiColorBehavior (extension on TuiColor):
     reset (static const getter: String = '\u{1b}[0m')
     rgbOf (static method: int? Function(String))

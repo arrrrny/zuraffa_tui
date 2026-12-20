@@ -97,7 +97,7 @@ class ZuraffaTui {
         theme ??
         config?.resolveTheme() ??
         ZuraffaTuiThemeDefaults.defaultTheme();
-    final resolvedKeys = keys ?? KeyBindings.defaults();
+    final resolvedKeys = keys ?? KeyBindingsBehavior.defaults();
 
     // Install the file logger and publish both knobs on the context metadata:
     // the TUI owns the alternate screen, so diagnostics go to the file and

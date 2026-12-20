@@ -26,11 +26,11 @@ void main() {
     // `zuraffa_tui_app` and `another_zuraffa_tui_app` packages would.
     final tuiA = (
       theme: ZuraffaTuiThemeDefaults.defaultTheme(),
-      keys: KeyBindings.defaults(),
+      keys: KeyBindingsBehavior.defaults(),
     );
     final tuiB = (
       theme: ZuraffaTuiThemeDefaults.defaultTheme(),
-      keys: KeyBindings.defaults(),
+      keys: KeyBindingsBehavior.defaults(),
     );
 
     test('A24 (1): both TUIs use the same shared theme vocabulary', () {
@@ -81,7 +81,7 @@ void main() {
       // App A overrides quit to 'Q'; app B keeps defaults.
       final tuiAWithOverride = (
         theme: tuiA.theme,
-        keys: KeyBindings.merge(
+        keys: KeyBindingsBehavior.merge(
           appOverrides: {
             KeyAction.quit: {'Q'},
           },

@@ -8,13 +8,16 @@
 ///     — arrow keys
 ///   * [KeyAction.focusNext] / [focusPrevious] — `Tab` / `Shift+Tab`
 ///
-/// Plugins and apps MAY override individual actions via [KeyBindings.merge]:
+/// Plugins and apps MAY override individual actions via
+/// [KeyBindingsBehavior.merge]:
 ///   * A plugin override **replaces** the default for the overridden action.
 ///   * An app override **wins** any conflict with a plugin override.
 ///   * Unoverridden actions retain their defaults.
 library;
 
-import 'package:meta/meta.dart';
+import 'package:zorphy_annotation/zorphy_annotation.dart';
+
+part 'key_bindings.zorphy.dart';
 
 /// The set of canonical TUI key actions (FR-006).
 ///
@@ -51,10 +54,13 @@ enum KeyAction {
   focusPrevious,
 }
 
-/// A single key binding: a set of [PhysicalKey]s that trigger one [KeyAction].
-@immutable
-class KeyBinding {
-  const KeyBinding(this.action, this.keys);
+/// A single key binding: a set of keys that trigger one [KeyAction].
+///
+/// A Zorphy value archetype: equality, `copyWith` and the wire codec are
+/// generated from the fields.
+@ZorphyValue()
+abstract class $KeyBinding {
+  const $KeyBinding({required this.action, required this.keys});
 
   /// The action triggered by any of [keys].
   final KeyAction action;
@@ -65,64 +71,65 @@ class KeyBinding {
   /// `'q'`, `'Q'`, `'Ctrl+C'`, `'Enter'`, `'Escape'`, `'Tab'`, `'Shift+Tab'`,
   /// `'ArrowUp'`, `'ArrowDown'`, `'ArrowLeft'`, `'ArrowRight'`.
   final Set<String> keys;
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is KeyBinding &&
-          action == other.action &&
-          _setEquals(keys, other.keys);
-
-  @override
-  int get hashCode => Object.hash(action, Object.hashAllUnordered(keys));
-
-  @override
-  String toString() => 'KeyBinding($action ← $keys)';
 }
 
 /// The canonical key bindings table for a Zuraffa TUI.
 ///
-/// Construct via [KeyBindings.defaults], [KeyBindings.merge], or build
-/// manually from a list of [KeyBinding]s.
-@immutable
-class KeyBindings {
-  const KeyBindings(this._table);
+/// A Zorphy value archetype over the per-action key sets: construct via
+/// [KeyBindingsBehavior.defaults], [KeyBindingsBehavior.merge], or build
+/// manually from a table.
+@ZorphyValue()
+abstract class $KeyBindings {
+  const $KeyBindings({required this.bindings});
 
-  /// Internal per-action → key set table.
-  final Map<KeyAction, Set<String>> _table;
+  /// The bindings, one entry per action.
+  final List<KeyBinding> bindings;
+}
 
+/// Behavior of the key-binding archetypes the generator does not emit.
+///
+/// The Zorphy generator emits the data surface only, so the canonical
+/// defaults, the merge precedence and the lookups live here.
+extension KeyBindingsBehavior on KeyBindings {
   /// The default canonical key bindings shipped with every Zuraffa TUI.
   ///
   /// Returns the full set defined by FR-006: `q`/`Ctrl+C` quit, `Enter`
   /// confirm, arrow keys navigate, `Tab`/`Shift+Tab` focus, `Escape` cancel.
-  factory KeyBindings.defaults() => const KeyBindings({
-    KeyAction.quit: {'q', 'Ctrl+C'},
-    KeyAction.confirm: {'Enter'},
-    KeyAction.cancel: {'Escape'},
-    KeyAction.navigateUp: {'ArrowUp'},
-    KeyAction.navigateDown: {'ArrowDown'},
-    KeyAction.navigateLeft: {'ArrowLeft'},
-    KeyAction.navigateRight: {'ArrowRight'},
-    KeyAction.focusNext: {'Tab'},
-    KeyAction.focusPrevious: {'Shift+Tab'},
-  });
+  static KeyBindings defaults() => const KeyBindings(
+    bindings: [
+      KeyBinding(action: KeyAction.quit, keys: {'q', 'Ctrl+C'}),
+      KeyBinding(action: KeyAction.confirm, keys: {'Enter'}),
+      KeyBinding(action: KeyAction.cancel, keys: {'Escape'}),
+      KeyBinding(action: KeyAction.navigateUp, keys: {'ArrowUp'}),
+      KeyBinding(action: KeyAction.navigateDown, keys: {'ArrowDown'}),
+      KeyBinding(action: KeyAction.navigateLeft, keys: {'ArrowLeft'}),
+      KeyBinding(action: KeyAction.navigateRight, keys: {'ArrowRight'}),
+      KeyBinding(action: KeyAction.focusNext, keys: {'Tab'}),
+      KeyBinding(action: KeyAction.focusPrevious, keys: {'Shift+Tab'}),
+    ],
+  );
 
   /// Returns the set of keys that trigger [action], or the empty set if no
   /// binding is registered for [action].
-  Set<String> keysFor(KeyAction action) => _table[action] ?? const {};
+  Set<String> keysFor(KeyAction action) {
+    for (final binding in bindings) {
+      if (binding.action == action) return binding.keys;
+    }
+    return const {};
+  }
 
   /// Returns the [KeyAction] triggered by [key], or `null` if no binding
   /// matches.
   KeyAction? actionFor(String key) {
-    for (final entry in _table.entries) {
-      if (entry.value.contains(key)) return entry.key;
+    for (final binding in bindings) {
+      if (binding.keys.contains(key)) return binding.action;
     }
     return null;
   }
 
   /// Whether [key] triggers [action].
   bool matches(String key, KeyAction action) =>
-      _table[action]?.contains(key) ?? false;
+      keysFor(action).contains(key);
 
   /// Merge defaults, plugin overrides, and app overrides (FR-006 precedence).
   ///
@@ -133,14 +140,16 @@ class KeyBindings {
   ///   3. [defaults] for every unoverridden action (lowest precedence).
   ///
   /// Pass [defaults] explicitly when chaining merges; defaults to
-  /// [KeyBindings.defaults] when omitted.
-  factory KeyBindings.merge({
+  /// [KeyBindingsBehavior.defaults] when omitted.
+  static KeyBindings merge({
     KeyBindings? defaults,
     Map<KeyAction, Set<String>> pluginOverrides = const {},
     Map<KeyAction, Set<String>> appOverrides = const {},
   }) {
-    final base = (defaults ?? KeyBindings.defaults())._table;
-    final merged = Map<KeyAction, Set<String>>.of(base);
+    final merged = <KeyAction, Set<String>>{
+      for (final binding in (defaults ?? KeyBindingsBehavior.defaults()).bindings)
+        binding.action: binding.keys,
+    };
 
     // Plugin overrides replace defaults for the same action.
     for (final entry in pluginOverrides.entries) {
@@ -152,34 +161,14 @@ class KeyBindings {
       merged[entry.key] = Set<String>.of(entry.value);
     }
 
-    return KeyBindings(Map.unmodifiable(merged));
-  }
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is KeyBindings && _mapEquals(_table, other._table);
-
-  @override
-  int get hashCode => Object.hashAllUnordered(
-    _table.entries.map(
-      (e) => Object.hash(e.key, Object.hashAllUnordered(e.value)),
-    ),
-  );
-
-  @override
-  String toString() => 'KeyBindings($_table)';
-
-  static bool _mapEquals<K>(Map<K, Set<String>> a, Map<K, Set<String>> b) {
-    if (a.length != b.length) return false;
-    for (final key in a.keys) {
-      final av = a[key]!;
-      final bv = b[key];
-      if (bv == null || !_setEquals(av, bv)) return false;
-    }
-    return true;
+    return KeyBindings(
+      bindings: [
+        for (final entry in merged.entries)
+          KeyBinding(
+            action: entry.key,
+            keys: Set<String>.unmodifiable(entry.value),
+          ),
+      ],
+    );
   }
 }
-
-bool _setEquals<T>(Set<T> a, Set<T> b) =>
-    a.length == b.length && a.containsAll(b);

@@ -25,7 +25,7 @@ void main() {
 
     test('injects the constructor-supplied ports', () {
       final theme = ZuraffaTuiThemeDefaults.defaultTheme();
-      final keys = KeyBindings.defaults();
+      final keys = KeyBindingsBehavior.defaults();
       final module = TuiModule(theme: theme, keys: keys, requireTty: false);
 
       expect(module.theme, same(theme));
