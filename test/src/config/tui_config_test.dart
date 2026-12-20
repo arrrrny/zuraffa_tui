@@ -8,7 +8,7 @@ import 'package:zuraffa_tui/src/theme/theme.dart';
 void main() {
   group('TuiConfig precedence (args > env > file > defaults)', () {
     test('args win over env, file and defaults', () {
-      final config = TuiConfig.load(
+      final config = TuiConfigAccess.load(
         args: ['--pool-url', 'http://from-args', '--log-level=debug'],
         environment: {
           'ZURAFFA_TUI_POOL_URL': 'http://from-env',
@@ -28,7 +28,7 @@ void main() {
     });
 
     test('env wins over file and defaults when args are absent', () {
-      final config = TuiConfig.load(
+      final config = TuiConfigAccess.load(
         environment: {'ZURAFFA_TUI_POOL_URL': 'http://from-env'},
         fileValues: {'pool-url': 'http://from-file'},
       );
@@ -37,7 +37,7 @@ void main() {
     });
 
     test('file wins over defaults when args and env are absent', () {
-      final config = TuiConfig.load(
+      final config = TuiConfigAccess.load(
         environment: const {},
         fileValues: {'pool-url': 'http://from-file'},
       );
@@ -46,14 +46,14 @@ void main() {
     });
 
     test('defaults apply when nothing else is set', () {
-      final config = TuiConfig.load(environment: const {});
+      final config = TuiConfigAccess.load(environment: const {});
 
       expect(config.poolUrl, 'http://127.0.0.1:8888');
       expect(config.tokenSource, 'env');
       expect(config.refreshPeriod, const Duration(seconds: 1));
       expect(config.themeName, 'default');
       expect(config.logLevel, TuiLogLevel.info);
-      expect(config.logFile, TuiConfig.defaultLogFilePath);
+      expect(config.logFile, TuiConfigAccess.defaultLogFilePath);
     });
   });
 
@@ -70,7 +70,7 @@ void main() {
           ' "refresh-period": "2s"}',
         );
 
-      final config = TuiConfig.load(
+      final config = TuiConfigAccess.load(
         environment: const {},
         configFile: file.path,
       );
@@ -92,7 +92,7 @@ log-level = "warn"
 refresh-period = "500ms"
 ''');
 
-      final config = TuiConfig.load(
+      final config = TuiConfigAccess.load(
         environment: const {},
         configFile: file.path,
       );
@@ -111,7 +111,7 @@ pool-url = "C:\\\\new"
 log-file = "C:\\\\temp\\\\app.log"
 ''');
 
-      final config = TuiConfig.load(
+      final config = TuiConfigAccess.load(
         environment: const {},
         configFile: file.path,
       );
@@ -124,7 +124,7 @@ log-file = "C:\\\\temp\\\\app.log"
       final file = File('${dir.path}/config.json')
         ..writeAsStringSync('{"theme": "default"}');
 
-      final config = TuiConfig.load(
+      final config = TuiConfigAccess.load(
         args: ['--config', file.path],
         environment: const {},
       );
@@ -134,7 +134,7 @@ log-file = "C:\\\\temp\\\\app.log"
 
     test('rejects a missing config file', () {
       expect(
-        () => TuiConfig.load(
+        () => TuiConfigAccess.load(
           environment: const {},
           configFile: '${dir.path}/missing.json',
         ),
@@ -145,7 +145,7 @@ log-file = "C:\\\\temp\\\\app.log"
 
   group('TuiConfig typed accessors', () {
     test('parses duration units', () {
-      Duration duration(String value) => TuiConfig.load(
+      Duration duration(String value) => TuiConfigAccess.load(
         args: ['--refresh-period', value],
         environment: const {},
       ).refreshPeriod;
@@ -159,7 +159,7 @@ log-file = "C:\\\\temp\\\\app.log"
 
     test('rejects an invalid duration', () {
       expect(
-        () => TuiConfig.load(
+        () => TuiConfigAccess.load(
           args: ['--refresh-period', 'soon'],
           environment: const {},
         ).refreshPeriod,
@@ -169,7 +169,7 @@ log-file = "C:\\\\temp\\\\app.log"
 
     test('rejects an unknown log level', () {
       expect(
-        () => TuiConfig.load(
+        () => TuiConfigAccess.load(
           args: ['--log-level', 'loud'],
           environment: const {},
         ).logLevel,
@@ -178,13 +178,13 @@ log-file = "C:\\\\temp\\\\app.log"
     });
 
     test('resolves the default theme by name', () {
-      final config = TuiConfig.load(environment: const {});
+      final config = TuiConfigAccess.load(environment: const {});
 
-      expect(config.resolveTheme(), ZuraffaTuiTheme.defaultTheme());
+      expect(config.resolveTheme(), ZuraffaTuiThemeDefaults.defaultTheme());
     });
 
     test('rejects an unknown theme name', () {
-      final config = TuiConfig.load(
+      final config = TuiConfigAccess.load(
         args: ['--theme', 'neon'],
         environment: const {},
       );
@@ -193,7 +193,7 @@ log-file = "C:\\\\temp\\\\app.log"
     });
 
     test('rejects a bare --route as a missing value', () {
-      final config = TuiConfig.load(
+      final config = TuiConfigAccess.load(
         args: ['--route'],
         environment: const {},
       );
@@ -202,7 +202,7 @@ log-file = "C:\\\\temp\\\\app.log"
     });
 
     test('reads a --route value', () {
-      final config = TuiConfig.load(
+      final config = TuiConfigAccess.load(
         args: ['--route', 'tasks/123'],
         environment: const {},
       );
@@ -213,7 +213,10 @@ log-file = "C:\\\\temp\\\\app.log"
 
   group('TuiConfig --help', () {
     test('renders every flag with its env var and default', () {
-      final config = TuiConfig.load(args: ['--help'], environment: const {});
+      final config = TuiConfigAccess.load(
+        args: ['--help'],
+        environment: const {},
+      );
       final help = config.renderHelp();
 
       expect(config.helpRequested, isTrue);
@@ -231,25 +234,29 @@ log-file = "C:\\\\temp\\\\app.log"
 
   group('TuiConfig mouse opt-in (issue #20)', () {
     test('is off by default', () {
-      expect(TuiConfig.load(environment: const {}).mouseEnabled, isFalse);
+      expect(TuiConfigAccess.load(environment: const {}).mouseEnabled, isFalse);
     });
 
     test('is enabled by --mouse', () {
       expect(
-        TuiConfig.load(args: ['--mouse'], environment: const {}).mouseEnabled,
+        TuiConfigAccess.load(
+          args: ['--mouse'],
+          environment: const {},
+        ).mouseEnabled,
         isTrue,
       );
     });
 
     test('is enabled by the environment variable', () {
       expect(
-        TuiConfig.load(environment: {'ZURAFFA_TUI_MOUSE': 'true'}).mouseEnabled,
+        TuiConfigAccess.load(environment: {'ZURAFFA_TUI_MOUSE': 'true'})
+            .mouseEnabled,
         isTrue,
       );
     });
 
     test('accepts the usual boolean spellings', () {
-      bool parse(String value) => TuiConfig.load(
+      bool parse(String value) => TuiConfigAccess.load(
         args: ['--mouse', value],
         environment: const {},
       ).mouseEnabled;
@@ -265,7 +272,7 @@ log-file = "C:\\\\temp\\\\app.log"
 
     test('rejects an invalid boolean', () {
       expect(
-        () => TuiConfig.load(
+        () => TuiConfigAccess.load(
           args: ['--mouse', 'maybe'],
           environment: const {},
         ).mouseEnabled,

@@ -4,7 +4,7 @@ import 'package:zuraffa_tui/src/input/key_bindings.dart';
 void main() {
   group('KeyBindings (FR-006, SC-003)', () {
     group('A9 / U21: defaults', () {
-      final defaults = KeyBindings.defaults();
+      final defaults = KeyBindingsBehavior.defaults();
 
       test('quit defaults to q and Ctrl+C', () {
         expect(defaults.matches('q', KeyAction.quit), isTrue);
@@ -56,7 +56,7 @@ void main() {
       test(
         'plugin override replaces the default for the overridden action',
         () {
-          final merged = KeyBindings.merge(
+          final merged = KeyBindingsBehavior.merge(
             pluginOverrides: {
               KeyAction.quit: {'x'},
             },
@@ -76,7 +76,7 @@ void main() {
       );
 
       test('app override wins any conflict with a plugin override', () {
-        final merged = KeyBindings.merge(
+        final merged = KeyBindingsBehavior.merge(
           pluginOverrides: {
             KeyAction.quit: {'x'},
           },
@@ -93,7 +93,7 @@ void main() {
       });
 
       test('unoverridden actions retain their defaults', () {
-        final merged = KeyBindings.merge(
+        final merged = KeyBindingsBehavior.merge(
           pluginOverrides: {
             KeyAction.quit: {'x'},
           },
@@ -111,7 +111,7 @@ void main() {
       });
 
       test('plugin + app can override different actions independently', () {
-        final merged = KeyBindings.merge(
+        final merged = KeyBindingsBehavior.merge(
           pluginOverrides: {
             KeyAction.confirm: {' '}, // spacebar to confirm
           },
@@ -128,12 +128,12 @@ void main() {
       });
 
       test('equality holds for two merges with the same overrides', () {
-        final a = KeyBindings.merge(
+        final a = KeyBindingsBehavior.merge(
           pluginOverrides: {
             KeyAction.quit: {'x'},
           },
         );
-        final b = KeyBindings.merge(
+        final b = KeyBindingsBehavior.merge(
           pluginOverrides: {
             KeyAction.quit: {'x'},
           },

@@ -9,6 +9,7 @@ library;
 import 'dart:async';
 
 import 'package:nocterm_plus/nocterm.dart' as nocterm;
+import 'package:zuraffa_core/runtime.dart';
 
 /// Cancels one scheduled [Ticker] callback.
 typedef TickerCancel = void Function();
@@ -25,6 +26,21 @@ typedef TickerSchedule = TickerCancel Function(
 TickerCancel _scheduleWithTimer(Duration delay, void Function() callback) {
   final timer = Timer(delay, callback);
   return timer.cancel;
+}
+
+/// The lifecycle phase of a [Ticker].
+///
+/// One enum field replaces the `_enabled` / `_disposed` boolean pair, so a
+/// state cannot be both paused and disposed.
+enum TickerPhase {
+  /// The ticker is scheduling callbacks.
+  running,
+
+  /// The ticker is paused: no callback is pending, and resuming catches up.
+  paused,
+
+  /// [Ticker.dispose] ran: the ticker is inert for good.
+  disposed,
 }
 
 /// A drift-free periodic ticker on an injectable clock (issue #17).
@@ -63,14 +79,14 @@ class Ticker {
     TickerSchedule? schedule,
   }) : _clock = clock ?? DateTime.now,
        _schedule = schedule ?? _scheduleWithTimer,
-       _enabled = enabled,
+       _phase = enabled ? TickerPhase.running : TickerPhase.paused,
        _origin = (clock ?? DateTime.now)() {
     if (period <= Duration.zero) {
       throw ArgumentError.value(period, 'period', 'must be positive');
     }
     _lastTickAt = _origin;
     _deadline = _origin.add(period);
-    if (_enabled) _scheduleNext();
+    if (this.enabled) _scheduleNext();
   }
 
   /// The cadence between ticks.
@@ -87,13 +103,21 @@ class Ticker {
   late DateTime _lastTickAt;
   late DateTime _deadline;
   TickerCancel? _cancel;
-  bool _enabled;
-  bool _disposed = false;
-  int _tickCount = 0;
+  TickerPhase _phase;
+
+  /// The tick counter as a v8 [ZfaSignal]: a [ZfaEffect] or [ZfaComputed] that
+  /// reads it re-runs on every tick.
+  late final ZfaSignal<int> _ticks = ZfaSignal<int>(this, 0);
 
   /// Whether the ticker is running (or, right after a pause, waiting for
   /// [enabled] to become true again).
-  bool get enabled => _enabled;
+  bool get enabled => _phase == TickerPhase.running;
+
+  /// The lifecycle phase: running, paused or disposed.
+  TickerPhase get phase => _phase;
+
+  /// The tick counter signal.
+  ZfaSignal<int> get ticks => _ticks;
 
   /// Pauses (`false`) or resumes (`true`) the ticker.
   ///
@@ -101,9 +125,12 @@ class Ticker {
   /// when at least a [period] elapsed while paused, then schedules the next
   /// tick on the grid. Ignored after [dispose].
   set enabled(bool value) {
-    if (_disposed || value == _enabled) return;
-    _enabled = value;
-    if (_enabled) {
+    if (_phase == TickerPhase.disposed ||
+        value == (_phase == TickerPhase.running)) {
+      return;
+    }
+    _phase = value ? TickerPhase.running : TickerPhase.paused;
+    if (enabled) {
       _resume();
     } else {
       _cancel?.call();
@@ -112,19 +139,19 @@ class Ticker {
   }
 
   /// How many ticks fired since construction (a catch-up tick counts).
-  int get tickCount => _tickCount;
+  int get tickCount => _ticks.value;
 
   /// When the last tick fired.
   DateTime get lastTickAt => _lastTickAt;
 
   /// Whether [dispose] has been called.
-  bool get isDisposed => _disposed;
+  bool get isDisposed => _phase == TickerPhase.disposed;
 
   void _resume() {
     final now = _clock();
     final caughtUp = now.difference(_lastTickAt) >= period;
     if (caughtUp) {
-      _tickCount++;
+      _ticks.value++;
       _lastTickAt = now;
     }
     _skipElapsedGridPoints(now);
@@ -136,10 +163,10 @@ class Ticker {
 
   void _fire() {
     _cancel = null;
-    if (_disposed || !_enabled) return;
+    if (_phase != TickerPhase.running) return;
 
     final now = _clock();
-    _tickCount++;
+    _ticks.value++;
     _lastTickAt = now;
 
     // Reschedule before calling back so a throwing [onTick] cannot kill the
@@ -156,7 +183,7 @@ class Ticker {
   }
 
   void _scheduleNext() {
-    if (_disposed || !_enabled) return;
+    if (_phase != TickerPhase.running) return;
     _cancel?.call();
     final delay = _deadline.difference(_clock());
     _cancel = _schedule(delay.isNegative ? Duration.zero : delay, _fire);
@@ -164,8 +191,8 @@ class Ticker {
 
   /// Cancels the pending callback; the ticker never fires again.
   void dispose() {
-    if (_disposed) return;
-    _disposed = true;
+    if (_phase == TickerPhase.disposed) return;
+    _phase = TickerPhase.disposed;
     _cancel?.call();
     _cancel = null;
   }

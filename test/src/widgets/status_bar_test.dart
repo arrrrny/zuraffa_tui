@@ -8,7 +8,7 @@ import '../../helpers/tui_harness.dart';
 
 const _trueColor = TuiCapabilities(color: TuiColorDepth.trueColor);
 
-ZuraffaTuiTheme get _theme => ZuraffaTuiTheme.defaultTheme();
+ZuraffaTuiTheme get _theme => ZuraffaTuiThemeDefaults.defaultTheme();
 
 void main() {
   for (final width in <int>[40, 80, 200]) {

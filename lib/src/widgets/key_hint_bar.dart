@@ -59,7 +59,7 @@ class KeyHintBar extends nocterm.StatelessComponent {
   /// The hints to render, in priority order.
   final List<KeyHintEntry> hints;
 
-  /// The theme to paint with; defaults to [ZuraffaTuiTheme.defaultTheme].
+  /// The theme to paint with; defaults to [ZuraffaTuiThemeDefaults.defaultTheme].
   final ZuraffaTuiTheme? theme;
 
   /// The terminal capabilities to render for; detected when `null`.
@@ -75,7 +75,8 @@ class KeyHintBar extends nocterm.StatelessComponent {
   @override
   nocterm.Component build(nocterm.BuildContext context) {
     final caps = capabilities ?? TuiCapabilities.current;
-    final theme = (this.theme ?? ZuraffaTuiTheme.defaultTheme()).degrade(caps);
+    final theme = (this.theme ?? ZuraffaTuiThemeDefaults.defaultTheme())
+        .degrade(caps);
     final marker = overflowMarker ?? (caps.ascii ? '...' : '…');
     return nocterm.LayoutBuilder(
       builder: (context, constraints) {

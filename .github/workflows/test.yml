@@ -29,6 +29,22 @@ jobs:
           sdk: stable
       - name: dart pub get
         run: dart pub get
+      - name: install the v8 gate tools
+        # Exact pins: the gate must not change under a caret bump.
+        run: |
+          dart pub global activate zuraffa_codegen 8.0.0-dev.51
+          dart pub global activate zuraffa_ci 1.4.0
+          if [ -n "${GITHUB_PATH:-}" ]; then echo "$HOME/.pub-cache/bin" >> "$GITHUB_PATH"; fi
+      - name: zfa proof check
+        run: zfa proof check
+      - name: zfa tdd verify --branch
+        # Advisory report: the tool pairs lib/x.dart with test/x_test.dart and
+        # does not know this repo's test/src/ mirror, so a file whose tests
+        # exist is still reported NO_TEST. The PR body carries the matching
+        # test-after waiver until the pairing is fixed upstream (issue #57).
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        run: zfa tdd verify --branch --base "origin/${{ github.base_ref }}"
       - name: dart analyze
         run: dart analyze --fatal-infos
       - name: api.txt golden is current
@@ -37,6 +53,10 @@ jobs:
         # The fleet-wide concurrency cap: this package is developed on hosts
         # that also run the forklift pool (arrrrny/forklift#176).
         run: dart test -j 2
+      - name: coverage floor
+        # The floor lives in coverage-floor.txt, next to the code it grades.
+        if: matrix.os == 'ubuntu-latest'
+        run: zci coverage --floor-file coverage-floor.txt --test-concurrency 2
 
   # 100% mutation gate over `mutation-scope.xml`, on the shared
   # `zuraffa_mutation_gate` engine. The scope grows one verified file at a

@@ -37,9 +37,9 @@ void main() async {
       // the CORE checkout (the dev override), whose pubspec is asserted below.
       final pubspec = File('pubspec.yaml').readAsStringSync();
       // zuraffa_tui's own environment.sdk must NOT be `flutter`.
-      expect(pubspec, contains('sdk: ^3.13.0'));
+      expect(pubspec, contains('sdk: ^3.14.0'));
       // nocterm must be a regular dependency of the RUNTIME package.
-      expect(pubspec, contains('nocterm: ^0.9.0'));
+      expect(pubspec, contains('nocterm_plus: ^0.9.0'));
       // The core package no longer drags nocterm into every consumer.
       final corePubspec = File('$coreRoot/pubspec.yaml').readAsStringSync();
       expect(corePubspec, isNot(contains('  nocterm:')));

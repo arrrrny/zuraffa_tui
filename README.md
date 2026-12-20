@@ -36,29 +36,11 @@ dependencies:
 
 ## Compatibility: `equatable` 2 vs 3
 
-`zuraffa_tui` renders through `nocterm`, and `nocterm` 0.9.0 (the latest
-release) depends on `equatable ^2.0.3`. A package that needs `equatable ^3`
-cannot resolve in the same graph — `zuraffa_codegen`, for example, pulls it in
-through `cli_completion ^0.7.0`:
-
-```
-Because zuraffa_codegen >=8.0.0-dev.23 depends on cli_completion ^0.7.0 which depends on equatable ^3.0.0, zuraffa_codegen >=8.0.0-dev.23 requires equatable ^3.0.0.
-And because every version of zuraffa_tui from path depends on nocterm ^0.9.0 which depends on equatable ^2.0.3, zuraffa_codegen >=8.0.0-dev.23 is incompatible with zuraffa_tui from path.
-```
-
-Until `nocterm` widens its `equatable` constraint, add an override in the
-**consuming app** (the root package):
-
-```yaml
-dependency_overrides:
-  equatable: ^3.0.0
-```
-
-Compatibility note: `zuraffa_tui`'s test suite passes against `equatable` 3.x
-(133 tests on Dart 3.14). The override applies to the whole graph, so remove it
-as soon as `nocterm` allows `equatable ^3`. It cannot live in `zuraffa_tui`
-itself: pub ignores `dependency_overrides` declared by a dependency, so only
-the root package's override takes effect.
+`zuraffa_tui` renders through `nocterm_plus`, the fleet's fork of `nocterm`
+built on `equatable ^3`. The upstream `nocterm` 0.9.0 release still pins
+`equatable ^2.0.3`, so a graph that mixes both cannot resolve. Consumers of
+`zuraffa_tui` therefore need no `dependency_overrides` entry: `nocterm_plus`
+already sits on `equatable` 3, and `zuraffa_tui` itself commits no override.
 
 Apps that never render a TUI do not need `zuraffa_tui` at all, so they avoid
 the conflict by not depending on it.
@@ -103,8 +85,8 @@ bindings through its constructor:
 
 ```dart
 final module = TuiModule(
-  theme: ZuraffaTuiTheme.defaultTheme(),
-  keys: KeyBindings.defaults(),
+  theme: ZuraffaTuiThemeDefaults.defaultTheme(),
+  keys: KeyBindingsBehavior.defaults(),
 );
 ```
 
@@ -192,7 +174,7 @@ JSON/TOML file > defaults.
 
 ```dart
 Future<void> main(List<String> args) async {
-  final config = TuiConfig.load(args: args);
+  final config = TuiConfigAccess.load(args: args);
   if (config.helpRequested) {
     print(config.renderHelp());
     return;

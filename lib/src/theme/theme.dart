@@ -7,9 +7,11 @@
 /// instance but the token set is fixed.
 library;
 
-import 'package:meta/meta.dart';
+import 'package:zorphy_annotation/zorphy_annotation.dart';
 
 import '../terminal/capabilities.dart';
+
+part 'theme.zorphy.dart';
 
 /// A semantic color token in the TUI theme vocabulary.
 ///
@@ -17,11 +19,11 @@ import '../terminal/capabilities.dart';
 /// truecolor hex) plus terminal emphasis attributes. Tokens are *semantic* —
 /// apps refer to "primary", "success", "warning" rather than raw ANSI codes so
 /// a theme can be re-skinned without touching screen code.
-@immutable
-class TuiColor {
-  const TuiColor(
-    this.fg,
-    this.bg, {
+@ZorphyValue()
+abstract class $TuiColor {
+  const $TuiColor({
+    required this.fg,
+    required this.bg,
     this.bold = false,
     this.italic = false,
     this.dim = false,
@@ -47,7 +49,14 @@ class TuiColor {
 
   /// Reverse-video emphasis flag.
   final bool reverse;
+}
 
+/// Behavior of [TuiColor] the archetype does not carry.
+///
+/// The Zorphy generator emits the data surface (fields, equality, `copyWith`,
+/// the wire codec); computed members and statics live here so the archetype
+/// stays data-only.
+extension TuiColorBehavior on TuiColor {
   /// Whether this token carries any color (as opposed to emphasis only).
   bool get hasColor => fg.isNotEmpty || bg.isNotEmpty;
 
@@ -96,38 +105,18 @@ class TuiColor {
   /// Renders [text] with this token's SGR codes, resetting afterwards.
   String apply(String text, TuiCapabilities capabilities) {
     final codes = toAnsi(capabilities);
-    return codes.isEmpty ? text : '$codes$text$reset';
+    return codes.isEmpty ? text : '$codes$text${TuiColorBehavior.reset}';
   }
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is TuiColor &&
-          runtimeType == other.runtimeType &&
-          fg == other.fg &&
-          bg == other.bg &&
-          bold == other.bold &&
-          italic == other.italic &&
-          dim == other.dim &&
-          reverse == other.reverse;
-
-  @override
-  int get hashCode => Object.hash(fg, bg, bold, italic, dim, reverse);
-
-  @override
-  String toString() =>
-      'TuiColor(fg: $fg, bg: $bg, bold: $bold, italic: $italic, '
-      'dim: $dim, reverse: $reverse)';
 }
 
 /// Parses `#rrggbb` / `#rgb` into a packed RGB int, or `null` when invalid.
 ///
 /// Kept as the name the nocterm style bridge uses; the grammar itself lives
-/// in [TuiColor.rgbOf].
-int? parseHex(String value) => TuiColor.rgbOf(value);
+/// in [TuiColorBehavior.rgbOf].
+int? parseHex(String value) => TuiColorBehavior.rgbOf(value);
 
 String _colorAnsi(String hex, TuiColorDepth depth, {required bool background}) {
-  final rgb = TuiColor.rgbOf(hex);
+  final rgb = TuiColorBehavior.rgbOf(hex);
   if (rgb == null) return '';
   final r = (rgb >> 16) & 0xFF;
   final g = (rgb >> 8) & 0xFF;
@@ -211,9 +200,9 @@ int _ansi16Index(int r, int g, int b) {
 }
 
 /// Text emphasis levels (FR-005: "emphasis" vocabulary).
-@immutable
-class TuiEmphasis {
-  const TuiEmphasis({
+@ZorphyValue()
+abstract class $TuiEmphasis {
+  const $TuiEmphasis({
     required this.high,
     required this.medium,
     required this.low,
@@ -231,24 +220,12 @@ class TuiEmphasis {
 
   /// Muted emphasis — hints, footnotes.
   final TuiColor muted;
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is TuiEmphasis &&
-          high == other.high &&
-          medium == other.medium &&
-          low == other.low &&
-          muted == other.muted;
-
-  @override
-  int get hashCode => Object.hash(high, medium, low, muted);
 }
 
 /// Spacing scale (FR-005: "spacing" vocabulary).
-@immutable
-class TuiSpacing {
-  const TuiSpacing({
+@ZorphyValue()
+abstract class $TuiSpacing {
+  const $TuiSpacing({
     required this.xxs,
     required this.xs,
     required this.sm,
@@ -257,69 +234,55 @@ class TuiSpacing {
     required this.xl,
   });
 
-  final int xxs; // 0
-  final int xs; // 1
-  final int sm; // 2
-  final int md; // 4
-  final int lg; // 8
-  final int xl; // 16
+  /// Extra-extra-small spacing (0).
+  final int xxs;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is TuiSpacing &&
-          xxs == other.xxs &&
-          xs == other.xs &&
-          sm == other.sm &&
-          md == other.md &&
-          lg == other.lg &&
-          xl == other.xl;
+  /// Extra-small spacing (1).
+  final int xs;
 
-  @override
-  int get hashCode => Object.hash(xxs, xs, sm, md, lg, xl);
+  /// Small spacing (2).
+  final int sm;
+
+  /// Medium spacing (4).
+  final int md;
+
+  /// Large spacing (8).
+  final int lg;
+
+  /// Extra-large spacing (16).
+  final int xl;
 }
 
 /// Status semantics (FR-005: "status semantics" vocabulary).
-@immutable
-class TuiStatusColors {
-  const TuiStatusColors({
+@ZorphyValue()
+abstract class $TuiStatusColors {
+  const $TuiStatusColors({
     required this.success,
     required this.warning,
     required this.error,
     required this.info,
   });
 
+  /// Success / confirmation.
   final TuiColor success;
+
+  /// Warning / degraded.
   final TuiColor warning;
+
+  /// Error / failure.
   final TuiColor error;
+
+  /// Informational.
   final TuiColor info;
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is TuiStatusColors &&
-          success == other.success &&
-          warning == other.warning &&
-          error == other.error &&
-          info == other.info;
-
-  @override
-  int get hashCode => Object.hash(success, warning, error, info);
 }
 
-/// The shared TUI theme vocabulary (FR-005).
-///
-/// A [ZuraffaTuiTheme] bundles:
-/// * [primary] / [secondary] / [accent] brand colors,
-/// * [emphasis] — text emphasis levels,
-/// * [spacing] — spacing scale,
 /// * [status] — success/warning/error/info semantic colors.
 ///
 /// Every Zuraffa TUI uses the same token set so screens built from the
 /// standard widget library look consistent across apps (SC-003).
-@immutable
-class ZuraffaTuiTheme {
-  const ZuraffaTuiTheme({
+@ZorphyValue()
+abstract class $ZuraffaTuiTheme {
+  const $ZuraffaTuiTheme({
     required this.primary,
     required this.secondary,
     required this.accent,
@@ -349,29 +312,35 @@ class ZuraffaTuiTheme {
 
   /// Status semantic colors.
   final TuiStatusColors status;
+}
 
+/// Behavior and canonical defaults of [ZuraffaTuiTheme].
+///
+/// The archetype carries the tokens; this extension carries what is computed
+/// from them (the Zorphy generator emits the data surface only).
+extension ZuraffaTuiThemeDefaults on ZuraffaTuiTheme {
   /// The canonical default theme shipped with every Zuraffa TUI.
   ///
   /// Apps MAY construct a custom [ZuraffaTuiTheme] for branding, but the
   /// token set is fixed (FR-005). The defaults follow GitHub's dark-theme
   /// palette so Zuraffa TUIs feel familiar to terminal users.
-  factory ZuraffaTuiTheme.defaultTheme() => const ZuraffaTuiTheme(
-    primary: TuiColor('#58a6ff', '#0d1117', bold: true),
-    secondary: TuiColor('#79c0ff', '#0d1117'),
-    accent: TuiColor('#1f6feb', '#0d1117', bold: true),
-    background: TuiColor('#c9d1d9', '#0d1117'),
+  static ZuraffaTuiTheme defaultTheme() => const ZuraffaTuiTheme(
+    primary: TuiColor(fg: '#58a6ff', bg: '#0d1117', bold: true),
+    secondary: TuiColor(fg: '#79c0ff', bg: '#0d1117'),
+    accent: TuiColor(fg: '#1f6feb', bg: '#0d1117', bold: true),
+    background: TuiColor(fg: '#c9d1d9', bg: '#0d1117'),
     emphasis: TuiEmphasis(
-      high: TuiColor('#f0f6fc', '#0d1117', bold: true),
-      medium: TuiColor('#c9d1d9', '#0d1117'),
-      low: TuiColor('#8b949e', '#0d1117'),
-      muted: TuiColor('#484f58', '#0d1117', italic: true),
+      high: TuiColor(fg: '#f0f6fc', bg: '#0d1117', bold: true),
+      medium: TuiColor(fg: '#c9d1d9', bg: '#0d1117'),
+      low: TuiColor(fg: '#8b949e', bg: '#0d1117'),
+      muted: TuiColor(fg: '#484f58', bg: '#0d1117', italic: true),
     ),
     spacing: TuiSpacing(xxs: 0, xs: 1, sm: 2, md: 4, lg: 8, xl: 16),
     status: TuiStatusColors(
-      success: TuiColor('#3fb950', '#0d1117', bold: true),
-      warning: TuiColor('#d29922', '#0d1117', bold: true),
-      error: TuiColor('#f85149', '#0d1117', bold: true),
-      info: TuiColor('#58a6ff', '#0d1117'),
+      success: TuiColor(fg: '#3fb950', bg: '#0d1117', bold: true),
+      warning: TuiColor(fg: '#d29922', bg: '#0d1117', bold: true),
+      error: TuiColor(fg: '#f85149', bg: '#0d1117', bold: true),
+      info: TuiColor(fg: '#58a6ff', bg: '#0d1117'),
     ),
   );
 
@@ -391,8 +360,8 @@ class ZuraffaTuiTheme {
       bool dim = false,
       bool reverse = false,
     }) => TuiColor(
-      '',
-      '',
+      fg: '',
+      bg: '',
       bold: token.bold || bold,
       italic: token.italic,
       dim: token.dim || dim,
@@ -419,31 +388,4 @@ class ZuraffaTuiTheme {
       ),
     );
   }
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is ZuraffaTuiTheme &&
-          runtimeType == other.runtimeType &&
-          primary == other.primary &&
-          secondary == other.secondary &&
-          accent == other.accent &&
-          background == other.background &&
-          emphasis == other.emphasis &&
-          spacing == other.spacing &&
-          status == other.status;
-
-  @override
-  int get hashCode => Object.hash(
-    primary,
-    secondary,
-    accent,
-    background,
-    emphasis,
-    spacing,
-    status,
-  );
-
-  @override
-  String toString() => 'ZuraffaTuiTheme(primary: $primary, status: $status)';
 }

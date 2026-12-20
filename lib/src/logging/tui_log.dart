@@ -6,7 +6,7 @@
 /// session cannot fill the disk.
 ///
 /// ```dart
-/// final log = TuiLog(filePath: TuiConfig.defaultLogFilePath);
+/// final log = TuiLog(filePath: TuiConfigAccess.defaultLogFilePath);
 /// log.info('session started');
 /// log.close();
 /// ```

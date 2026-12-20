@@ -9,8 +9,8 @@ import 'package:zuraffa_core/runtime.dart';
 /// the same documented conformance test:
 ///
 /// 1. Each TUI uses the shared theme vocabulary (colors, emphasis, spacing,
-///    status semantics) from [ZuraffaTuiTheme.defaultTheme].
-/// 2. Each TUI uses the canonical keyboard defaults from [KeyBindings.defaults]
+///    status semantics) from [ZuraffaTuiThemeDefaults.defaultTheme].
+/// 2. Each TUI uses the canonical keyboard defaults from [KeyBindingsBehavior.defaults]
 ///    (FR-006).
 /// 3. One configured override (plugin or app) takes precedence while
 ///    unoverridden keys retain their defaults.
@@ -25,12 +25,12 @@ void main() {
     // they're two pairs of (theme, keyBindings) constructed the same way the
     // `zuraffa_tui_app` and `another_zuraffa_tui_app` packages would.
     final tuiA = (
-      theme: ZuraffaTuiTheme.defaultTheme(),
-      keys: KeyBindings.defaults(),
+      theme: ZuraffaTuiThemeDefaults.defaultTheme(),
+      keys: KeyBindingsBehavior.defaults(),
     );
     final tuiB = (
-      theme: ZuraffaTuiTheme.defaultTheme(),
-      keys: KeyBindings.defaults(),
+      theme: ZuraffaTuiThemeDefaults.defaultTheme(),
+      keys: KeyBindingsBehavior.defaults(),
     );
 
     test('A24 (1): both TUIs use the same shared theme vocabulary', () {
@@ -81,7 +81,7 @@ void main() {
       // App A overrides quit to 'Q'; app B keeps defaults.
       final tuiAWithOverride = (
         theme: tuiA.theme,
-        keys: KeyBindings.merge(
+        keys: KeyBindingsBehavior.merge(
           appOverrides: {
             KeyAction.quit: {'Q'},
           },

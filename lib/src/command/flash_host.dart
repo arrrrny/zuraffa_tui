@@ -4,6 +4,7 @@ library;
 import 'dart:async';
 
 import 'package:meta/meta.dart';
+import 'package:zuraffa_core/runtime.dart';
 
 /// The tone of a [FlashNotice].
 enum FlashKind {
@@ -57,16 +58,26 @@ class FlashNotice {
 /// message clears itself after its [FlashNotice.duration] unless a newer one
 /// replaces it first; a zero duration stays until [clear].
 class FlashNotifier {
-  FlashNotice? _current;
+  late final ZfaSignal<FlashNotice?> _current = ZfaSignal<FlashNotice?>(
+    this,
+    null,
+  );
   Timer? _timer;
   final List<void Function()> _listeners = <void Function()>[];
   bool _disposed = false;
 
   /// The message currently displayed, or `null`.
-  FlashNotice? get current => _current;
+  ///
+  /// After [dispose] the backing signal is released (reading it throws), so
+  /// the getter keeps answering `null` instead.
+  FlashNotice? get current => _disposed ? null : _current.value;
+
+  /// The current message as a v8 [ZfaSignal]: reading it inside a
+  /// [ZfaEffect] or [ZfaComputed] subscribes that node to message changes.
+  ZfaSignal<FlashNotice?> get notice => _current;
 
   /// Whether a message is currently displayed.
-  bool get hasMessage => _current != null;
+  bool get hasMessage => current != null;
 
   /// Registers [listener] to run whenever the message changes.
   void addListener(void Function() listener) => _listeners.add(listener);
@@ -79,7 +90,7 @@ class FlashNotifier {
     if (_disposed) return;
     _timer?.cancel();
     _timer = null;
-    _current = message;
+    _current.value = message;
     if (message.duration > Duration.zero) {
       _timer = Timer(message.duration, clear);
     }
@@ -91,17 +102,19 @@ class FlashNotifier {
     if (_disposed) return;
     _timer?.cancel();
     _timer = null;
-    if (_current == null) return;
-    _current = null;
+    if (current == null) return;
+    _current.value = null;
     _notify();
   }
 
-  /// Releases the host: cancels the pending timer and drops listeners.
+  /// Releases the host: cancels the pending timer, drops listeners and
+  /// disposes the message signal.
   void dispose() {
     _disposed = true;
     _timer?.cancel();
     _timer = null;
     _listeners.clear();
+    _current.dispose();
   }
 
   void _notify() {

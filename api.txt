@@ -1,5 +1,5 @@
 environment:
-  sdk: ^3.13.0
+  sdk: ^3.14.0
 package:zuraffa_tui/zuraffa_tui.dart:
   clip (function: String Function(String, int))
   clipTail (function: String Function(String, int))
@@ -13,6 +13,55 @@ package:zuraffa_tui/zuraffa_tui.dart:
   pad (function: String Function(String, int, {String fill = ' '}))
   parseHex (function: int? Function(String))
   wrap (function: List<String> Function(String, int))
+  $KeyBinding (class extends Object, abstract):
+    new (const constructor: $KeyBinding Function({required KeyAction action, required Set<String> keys}))
+    action (getter: KeyAction)
+    keys (getter: Set<String>)
+  $KeyBindings (class extends Object, abstract):
+    new (const constructor: $KeyBindings Function({required List<KeyBinding> bindings}))
+    bindings (getter: List<KeyBinding>)
+  $TuiColor (class extends Object, abstract):
+    new (const constructor: $TuiColor Function({required String bg, bool bold = false, bool dim = false, required String fg, bool italic = false, bool reverse = false}))
+    bg (getter: String)
+    bold (getter: bool)
+    dim (getter: bool)
+    fg (getter: String)
+    italic (getter: bool)
+    reverse (getter: bool)
+  $TuiConfig (class extends Object, abstract, immutable):
+    new (const constructor: $TuiConfig Function({String? configFile, bool helpRequested = false, required Map<String, String> values}))
+    configFile (getter: String?)
+    helpRequested (getter: bool)
+    values (getter: Map<String, String>)
+  $TuiEmphasis (class extends Object, abstract):
+    new (const constructor: $TuiEmphasis Function({required TuiColor high, required TuiColor low, required TuiColor medium, required TuiColor muted}))
+    high (getter: TuiColor)
+    low (getter: TuiColor)
+    medium (getter: TuiColor)
+    muted (getter: TuiColor)
+  $TuiSpacing (class extends Object, abstract):
+    new (const constructor: $TuiSpacing Function({required int lg, required int md, required int sm, required int xl, required int xs, required int xxs}))
+    lg (getter: int)
+    md (getter: int)
+    sm (getter: int)
+    xl (getter: int)
+    xs (getter: int)
+    xxs (getter: int)
+  $TuiStatusColors (class extends Object, abstract):
+    new (const constructor: $TuiStatusColors Function({required TuiColor error, required TuiColor info, required TuiColor success, required TuiColor warning}))
+    error (getter: TuiColor)
+    info (getter: TuiColor)
+    success (getter: TuiColor)
+    warning (getter: TuiColor)
+  $ZuraffaTuiTheme (class extends Object, abstract):
+    new (const constructor: $ZuraffaTuiTheme Function({required TuiColor accent, required TuiColor background, required TuiEmphasis emphasis, required TuiColor primary, required TuiColor secondary, required TuiSpacing spacing, required TuiStatusColors status}))
+    accent (getter: TuiColor)
+    background (getter: TuiColor)
+    emphasis (getter: TuiEmphasis)
+    primary (getter: TuiColor)
+    secondary (getter: TuiColor)
+    spacing (getter: TuiSpacing)
+    status (getter: TuiStatusColors)
   AppKeyScope (class extends KeyScope, final):
     new (const constructor: AppKeyScope Function())
     depth (getter: int)
@@ -25,6 +74,7 @@ package:zuraffa_tui/zuraffa_tui.dart:
     cancelToken (getter: CancellationToken)
     context (getter: ZfaContext)
     state (getter: BindingState<T>)
+    stateSignal (getter: ZfaSignal<BindingState<T>>)
     value (getter: T?)
     dispose (method: void Function(), must call super)
     emitFailure (method: void Function(AppFailure), protected)
@@ -36,7 +86,7 @@ package:zuraffa_tui/zuraffa_tui.dart:
   BindingState (class<T> extends Object, immutable):
     failure (constructor: BindingState<T> Function(AppFailure, {T? previousValue}))
     inFlight (constructor: BindingState<T> Function(T?))
-    initial (const constructor: BindingState<T> Function())
+    initial (constructor: BindingState<T> Function())
     value (constructor: BindingState<T> Function(T))
     failure (getter: AppFailure?)
     hasFailure (getter: bool)
@@ -44,6 +94,7 @@ package:zuraffa_tui/zuraffa_tui.dart:
     hashCode (getter: int)
     isInFlight (getter: bool)
     isInitial (getter: bool)
+    slice (getter: AsyncSlice<T>)
     value (getter: T?)
     == (method: bool Function(Object))
     toString (method: String Function())
@@ -230,6 +281,7 @@ package:zuraffa_tui/zuraffa_tui.dart:
     new (constructor: FlashNotifier Function())
     current (getter: FlashNotice?)
     hasMessage (getter: bool)
+    notice (getter: ZfaSignal<FlashNotice?>)
     addListener (method: void Function(void Function()))
     clear (method: void Function())
     dispose (method: void Function())
@@ -305,6 +357,7 @@ package:zuraffa_tui/zuraffa_tui.dart:
     statusChanges (getter: Stream<HttpStreamStatus>)
     transport (getter: HttpStreamTransport)
     uri (getter: Uri)
+    dispose (method: Future<void> Function())
     listen (method: StreamSubscription<T> Function(void Function(T)?, {bool? cancelOnError, void Function()? onDone, Function? onError}))
   HttpStreamStatus (enum):
     connecting (enum constant: HttpStreamStatus)
@@ -329,23 +382,66 @@ package:zuraffa_tui/zuraffa_tui.dart:
     navigateUp (enum constant: KeyAction)
     quit (enum constant: KeyAction)
     values (static const getter: List<KeyAction>)
-  KeyBinding (class extends Object, immutable):
-    new (const constructor: KeyBinding Function(KeyAction, Set<String>))
+  KeyBinding (class extends Object implements ZorphyValueBase, ZorphyBoundedWireEncodable, final):
+    actionPointer (static const getter: String = '/action')
+    descriptor (static const getter: ZorphyValueDescriptor<KeyBinding>)
+    keysPointer (static const getter: String = '/keys')
+    lenses (static const getter: KeyBindingLenses = KeyBindingLenses())
+    fromJson (static method: ZorphyBoundaryResult<KeyBinding> Function(Map<String, dynamic>))
+    fromWire (static method: ZorphyBoundaryResult<KeyBinding> Function(Map<String, Object?>, {int depth = 0, int maxDepth = 64, ZorphyWireMode mode = ZorphyWireMode.tolerant}))
+    resolvePath (static method: ZorphyLens<KeyBinding, Object?>? Function(String))
+    new (const constructor: KeyBinding Function({required KeyAction action, required Set<String> keys}))
+    fromTrusted (constructor: KeyBinding Function({required KeyAction action, required Set<String> keys}))
     action (getter: KeyAction)
+    copyWith (getter: KeyBindingCopyWith)
     hashCode (getter: int)
     keys (getter: Set<String>)
     == (method: bool Function(Object))
+    toJson (method: Map<String, dynamic> Function())
     toString (method: String Function())
-  KeyBindings (class extends Object, immutable):
-    new (const constructor: KeyBindings Function(Map<KeyAction, Set<String>>))
-    defaults (constructor: KeyBindings Function())
-    merge (constructor: KeyBindings Function({Map<KeyAction, Set<String>> appOverrides = {}, KeyBindings? defaults, Map<KeyAction, Set<String>> pluginOverrides = {}}))
+    toWire (method: Map<String, Object?> Function({int depth = 0, int maxDepth = 64}))
+  KeyBindingCopyWith (class extends Object, abstract, interface):
+    call (method: KeyBinding Function({KeyAction? action, Set<String>? keys}))
+  KeyBindingFields (class extends Object, abstract, final):
+    action (static const getter: ZorphyField<KeyBinding, KeyAction>)
+    all (static getter: List<ZorphyField<KeyBinding, Object?>>)
+    keys (static const getter: ZorphyField<KeyBinding, Set<String>>)
+  KeyBindingLenses (class extends Object, final):
+    new (const constructor: KeyBindingLenses Function())
+    action (getter: ZorphyLens<KeyBinding, KeyAction>)
+    keys (getter: ZorphyLens<KeyBinding, Set<String>>)
+  KeyBindingMockData (class extends Object):
+    list (static method: List<KeyBinding> Function({int count = 10}))
+    maybeSingle (static method: KeyBinding? Function({int depth = 0, int seed = 0}))
+    single (static method: KeyBinding Function({int depth = 0, int seed = 0}))
+  KeyBindings (class extends Object implements ZorphyValueBase, ZorphyBoundedWireEncodable, final):
+    bindingsPointer (static const getter: String = '/bindings')
+    descriptor (static const getter: ZorphyValueDescriptor<KeyBindings>)
+    lenses (static const getter: KeyBindingsLenses = KeyBindingsLenses())
+    fromJson (static method: ZorphyBoundaryResult<KeyBindings> Function(Map<String, dynamic>))
+    fromWire (static method: ZorphyBoundaryResult<KeyBindings> Function(Map<String, Object?>, {int depth = 0, int maxDepth = 64, ZorphyWireMode mode = ZorphyWireMode.tolerant}))
+    resolvePath (static method: ZorphyLens<KeyBindings, Object?>? Function(String))
+    new (const constructor: KeyBindings Function({required List<KeyBinding> bindings}))
+    fromTrusted (constructor: KeyBindings Function({required List<KeyBinding> bindings}))
+    bindings (getter: List<KeyBinding>)
+    copyWith (getter: KeyBindingsCopyWith)
     hashCode (getter: int)
     == (method: bool Function(Object))
-    actionFor (method: KeyAction? Function(String))
-    keysFor (method: Set<String> Function(KeyAction))
-    matches (method: bool Function(String, KeyAction))
+    toJson (method: Map<String, dynamic> Function())
     toString (method: String Function())
+    toWire (method: Map<String, Object?> Function({int depth = 0, int maxDepth = 64}))
+  KeyBindingsCopyWith (class extends Object, abstract, interface):
+    call (method: KeyBindings Function({List<KeyBinding>? bindings}))
+  KeyBindingsFields (class extends Object, abstract, final):
+    all (static getter: List<ZorphyField<KeyBindings, Object?>>)
+    bindings (static const getter: ZorphyField<KeyBindings, List<KeyBinding>>)
+  KeyBindingsLenses (class extends Object, final):
+    new (const constructor: KeyBindingsLenses Function())
+    bindings (getter: ZorphyLens<KeyBindings, List<KeyBinding>>)
+  KeyBindingsMockData (class extends Object):
+    list (static method: List<KeyBindings> Function({int count = 10}))
+    maybeSingle (static method: KeyBindings? Function({int depth = 0, int seed = 0}))
+    single (static method: KeyBindings Function({int depth = 0, int seed = 0}))
   KeyConflict (class extends Object, immutable):
     new (const constructor: KeyConflict Function({required String action, required String previousAction, required KeyScope scope, required String sequence}))
     action (getter: String)
@@ -679,6 +775,10 @@ package:zuraffa_tui/zuraffa_tui.dart:
     sidebar (getter: Component)
     sidebarWidth (getter: double)
     build (method: Component Function(BuildContext))
+  SignalBuilder (class extends StatefulComponent):
+    new (const constructor: SignalBuilder Function({required Component Function(BuildContext) builder, Key? key}))
+    builder (getter: Component Function(BuildContext))
+    createState (method: State<SignalBuilder> Function())
   SizedBox (class extends SingleChildRenderObjectComponent):
     new (const constructor: SizedBox Function({Component? child, double? height, Key? key, double? width}))
     expand (const constructor: SizedBox Function({Component? child, Key? key}))
@@ -867,8 +967,15 @@ package:zuraffa_tui/zuraffa_tui.dart:
     lastTickAt (getter: DateTime)
     onTick (getter: void Function())
     period (getter: Duration)
+    phase (getter: TickerPhase)
     tickCount (getter: int)
+    ticks (getter: ZfaSignal<int>)
     dispose (method: void Function())
+  TickerPhase (enum):
+    disposed (enum constant: TickerPhase)
+    paused (enum constant: TickerPhase)
+    running (enum constant: TickerPhase)
+    values (static const getter: List<TickerPhase>)
   TickerScope (class extends StatefulComponent):
     maybeOf (static method: Ticker? Function(BuildContext))
     of (static method: Ticker Function(BuildContext))
@@ -910,9 +1017,10 @@ package:zuraffa_tui/zuraffa_tui.dart:
     isTty (method: bool Function())
     requireTty (method: void Function())
   TuiApp (class extends StatefulScreen):
-    new (const constructor: TuiApp Function({TuiCommandRegistry? commands, Component? home, String? initialRoute, Key? key, void Function()? onExitAtRoot, void Function()? onExitBlocked, Map<String, Component Function(TuiRouteRequest)> routes = {}, Object? state}))
-    fromConfig (constructor: TuiApp Function(TuiConfig, {TuiCommandRegistry? commands, Component? home, Key? key, void Function()? onExitAtRoot, void Function()? onExitBlocked, Map<String, Component Function(TuiRouteRequest)> routes = {}, Object? state}))
+    new (const constructor: TuiApp Function({TuiCommandRegistry? commands, ZfaContext? context, Component? home, String? initialRoute, Key? key, void Function()? onExitAtRoot, void Function()? onExitBlocked, Map<String, Component Function(TuiRouteRequest)> routes = {}, Object? state}))
+    fromConfig (constructor: TuiApp Function(TuiConfig, {TuiCommandRegistry? commands, ZfaContext? context, Component? home, Key? key, void Function()? onExitAtRoot, void Function()? onExitBlocked, Map<String, Component Function(TuiRouteRequest)> routes = {}, Object? state}))
     commands (getter: TuiCommandRegistry?)
+    context (getter: ZfaContext?)
     home (getter: Component?)
     initialRoute (getter: String?)
     onExitAtRoot (getter: void Function()?)
@@ -952,22 +1060,34 @@ package:zuraffa_tui/zuraffa_tui.dart:
     toString (method: String Function())
   TuiClipboardException (class extends TuiException):
     new (const constructor: TuiClipboardException Function(String, {Object? cause}))
-  TuiColor (class extends Object, immutable):
-    reset (static const getter: String = '\u{1b}[0m')
-    rgbOf (static method: int? Function(String))
-    new (const constructor: TuiColor Function(String, String, {bool bold = false, bool dim = false, bool italic = false, bool reverse = false}))
+  TuiColor (class extends Object implements ZorphyValueBase, ZorphyBoundedWireEncodable, final):
+    bgPointer (static const getter: String = '/bg')
+    boldPointer (static const getter: String = '/bold')
+    descriptor (static const getter: ZorphyValueDescriptor<TuiColor>)
+    dimPointer (static const getter: String = '/dim')
+    fgPointer (static const getter: String = '/fg')
+    italicPointer (static const getter: String = '/italic')
+    lenses (static const getter: TuiColorLenses = TuiColorLenses())
+    reversePointer (static const getter: String = '/reverse')
+    fromJson (static method: ZorphyBoundaryResult<TuiColor> Function(Map<String, dynamic>))
+    fromWire (static method: ZorphyBoundaryResult<TuiColor> Function(Map<String, Object?>, {int depth = 0, int maxDepth = 64, ZorphyWireMode mode = ZorphyWireMode.tolerant}))
+    resolvePath (static method: ZorphyLens<TuiColor, Object?>? Function(String))
+    new (const constructor: TuiColor Function({required String bg, bool bold = false, bool dim = false, required String fg, bool italic = false, bool reverse = false}))
+    fromTrusted (const constructor: TuiColor Function({required String bg, bool bold = false, bool dim = false, required String fg, bool italic = false, bool reverse = false}))
     bg (getter: String)
     bold (getter: bool)
+    copyWith (getter: TuiColorCopyWith)
     dim (getter: bool)
     fg (getter: String)
-    hasColor (getter: bool)
     hashCode (getter: int)
     italic (getter: bool)
     reverse (getter: bool)
     == (method: bool Function(Object))
-    apply (method: String Function(String, TuiCapabilities))
-    toAnsi (method: String Function(TuiCapabilities))
+    toJson (method: Map<String, dynamic> Function())
     toString (method: String Function())
+    toWire (method: Map<String, Object?> Function({int depth = 0, int maxDepth = 64}))
+  TuiColorCopyWith (class extends Object, abstract, interface):
+    call (method: TuiColor Function({String? bg, bool? bold, bool? dim, String? fg, bool? italic, bool? reverse}))
   TuiColorDepth (enum):
     ansi16 (enum constant: TuiColorDepth)
     ansi256 (enum constant: TuiColorDepth)
@@ -976,11 +1096,33 @@ package:zuraffa_tui/zuraffa_tui.dart:
     values (static const getter: List<TuiColorDepth>)
     bits (getter: int)
     supportsColor (getter: bool)
+  TuiColorFields (class extends Object, abstract, final):
+    all (static getter: List<ZorphyField<TuiColor, Object?>>)
+    bg (static const getter: ZorphyField<TuiColor, String>)
+    bold (static const getter: ZorphyField<TuiColor, bool>)
+    dim (static const getter: ZorphyField<TuiColor, bool>)
+    fg (static const getter: ZorphyField<TuiColor, String>)
+    italic (static const getter: ZorphyField<TuiColor, bool>)
+    reverse (static const getter: ZorphyField<TuiColor, bool>)
+  TuiColorLenses (class extends Object, final):
+    new (const constructor: TuiColorLenses Function())
+    bg (getter: ZorphyLens<TuiColor, String>)
+    bold (getter: ZorphyLens<TuiColor, bool>)
+    dim (getter: ZorphyLens<TuiColor, bool>)
+    fg (getter: ZorphyLens<TuiColor, String>)
+    italic (getter: ZorphyLens<TuiColor, bool>)
+    reverse (getter: ZorphyLens<TuiColor, bool>)
+  TuiColorMockData (class extends Object):
+    list (static method: List<TuiColor> Function({int count = 10}))
+    maybeSingle (static method: TuiColor? Function({int depth = 0, int seed = 0}))
+    single (static method: TuiColor Function({int depth = 0, int seed = 0}))
   TuiCommand (class<T> extends Object):
-    new (constructor: TuiCommand<T> Function({required Future<T> Function(CancellationToken) action, String Function(Object)? failureMessage, FlashNotifier? flash, CommandRunPolicy policy = CommandRunPolicy.ignore, TuiCommandRegistry? registry, String Function(T)? successMessage}))
+    new (constructor: TuiCommand<T> Function({required Future<T> Function(CancellationToken) action, ZfaContext? context, String Function(Object)? failureMessage, FlashNotifier? flash, CommandRunPolicy policy = CommandRunPolicy.ignore, TuiCommandRegistry? registry, String Function(T)? successMessage}))
+    context (getter: ZfaContext)
     isRunning (getter: bool)
     policy (getter: CommandRunPolicy)
     state (getter: CommandState<T>)
+    stateSignal (getter: ZfaSignal<CommandState<T>>)
     token (getter: CancellationToken?)
     addListener (method: void Function(void Function()))
     cancel (method: void Function([Object?]))
@@ -996,27 +1138,37 @@ package:zuraffa_tui/zuraffa_tui.dart:
     pendingCount (getter: int)
     register (method: void Function(Object))
     unregister (method: void Function(Object))
-  TuiConfig (class extends Object, immutable):
-    defaultLogFilePath (static getter: String)
-    load (constructor: TuiConfig Function({List<String> args = [], String? configFile, Map<String, String>? environment, Map<String, Object?>? fileValues}))
+  TuiConfig (class extends Object implements ZorphyValueBase, ZorphyBoundedWireEncodable, final):
+    configFilePointer (static const getter: String = '/configFile')
+    descriptor (static const getter: ZorphyValueDescriptor<TuiConfig>)
+    helpRequestedPointer (static const getter: String = '/helpRequested')
+    lenses (static const getter: TuiConfigLenses = TuiConfigLenses())
+    valuesPointer (static const getter: String = '/values')
+    fromJson (static method: ZorphyBoundaryResult<TuiConfig> Function(Map<String, dynamic>))
+    fromWire (static method: ZorphyBoundaryResult<TuiConfig> Function(Map<String, Object?>, {int depth = 0, int maxDepth = 64, ZorphyWireMode mode = ZorphyWireMode.tolerant}))
+    resolvePath (static method: ZorphyLens<TuiConfig, Object?>? Function(String))
+    new (const constructor: TuiConfig Function({String? configFile, bool helpRequested = false, required Map<String, String> values}))
+    fromTrusted (constructor: TuiConfig Function({String? configFile, bool helpRequested = false, required Map<String, String> values}))
     configFile (getter: String?)
+    copyWith (getter: TuiConfigCopyWith)
+    hashCode (getter: int)
     helpRequested (getter: bool)
-    logFile (getter: String)
-    logLevel (getter: TuiLogLevel)
-    mouseEnabled (getter: bool)
-    poolUrl (getter: String)
-    refreshPeriod (getter: Duration)
-    route (getter: String?)
-    themeName (getter: String)
-    tokenSource (getter: String)
     values (getter: Map<String, String>)
-    raw (method: String? Function(String))
-    renderHelp (method: String Function({String executable = 'zuraffa_tui_app'}))
-    resolveTheme (method: ZuraffaTuiTheme Function())
+    == (method: bool Function(Object))
+    toJson (method: Map<String, dynamic> Function())
+    toString (method: String Function())
+    toWire (method: Map<String, Object?> Function({int depth = 0, int maxDepth = 64}))
+  TuiConfigCopyWith (class extends Object, abstract, interface):
+    call (method: TuiConfig Function({String? configFile, bool? helpRequested, Map<String, String>? values}))
   TuiConfigException (class extends Object implements Exception):
     new (const constructor: TuiConfigException Function(String))
     message (getter: String)
     toString (method: String Function())
+  TuiConfigFields (class extends Object, abstract, final):
+    all (static getter: List<ZorphyField<TuiConfig, Object?>>)
+    configFile (static const getter: ZorphyField<TuiConfig, String?>)
+    helpRequested (static const getter: ZorphyField<TuiConfig, bool>)
+    values (static const getter: ZorphyField<TuiConfig, Map<String, String>>)
   TuiConfigKey (enum):
     config (enum constant: TuiConfigKey)
     logFile (enum constant: TuiConfigKey)
@@ -1031,14 +1183,55 @@ package:zuraffa_tui/zuraffa_tui.dart:
     description (getter: String)
     envVar (getter: String)
     flag (getter: String)
-  TuiEmphasis (class extends Object, immutable):
+  TuiConfigLenses (class extends Object, final):
+    new (const constructor: TuiConfigLenses Function())
+    configFile (getter: ZorphyLens<TuiConfig, String?>)
+    helpRequested (getter: ZorphyLens<TuiConfig, bool>)
+    values (getter: ZorphyLens<TuiConfig, Map<String, String>>)
+  TuiConfigMockData (class extends Object):
+    list (static method: List<TuiConfig> Function({int count = 10}))
+    maybeSingle (static method: TuiConfig? Function({int depth = 0, int seed = 0}))
+    single (static method: TuiConfig Function({int depth = 0, int seed = 0}))
+  TuiEmphasis (class extends Object implements ZorphyValueBase, ZorphyBoundedWireEncodable, final):
+    descriptor (static const getter: ZorphyValueDescriptor<TuiEmphasis>)
+    highPointer (static const getter: String = '/high')
+    lenses (static const getter: TuiEmphasisLenses = TuiEmphasisLenses())
+    lowPointer (static const getter: String = '/low')
+    mediumPointer (static const getter: String = '/medium')
+    mutedPointer (static const getter: String = '/muted')
+    fromJson (static method: ZorphyBoundaryResult<TuiEmphasis> Function(Map<String, dynamic>))
+    fromWire (static method: ZorphyBoundaryResult<TuiEmphasis> Function(Map<String, Object?>, {int depth = 0, int maxDepth = 64, ZorphyWireMode mode = ZorphyWireMode.tolerant}))
+    resolvePath (static method: ZorphyLens<TuiEmphasis, Object?>? Function(String))
     new (const constructor: TuiEmphasis Function({required TuiColor high, required TuiColor low, required TuiColor medium, required TuiColor muted}))
+    fromTrusted (const constructor: TuiEmphasis Function({required TuiColor high, required TuiColor low, required TuiColor medium, required TuiColor muted}))
+    copyWith (getter: TuiEmphasisCopyWith)
     hashCode (getter: int)
     high (getter: TuiColor)
     low (getter: TuiColor)
     medium (getter: TuiColor)
     muted (getter: TuiColor)
     == (method: bool Function(Object))
+    toJson (method: Map<String, dynamic> Function())
+    toString (method: String Function())
+    toWire (method: Map<String, Object?> Function({int depth = 0, int maxDepth = 64}))
+  TuiEmphasisCopyWith (class extends Object, abstract, interface):
+    call (method: TuiEmphasis Function({TuiColor? high, TuiColor? low, TuiColor? medium, TuiColor? muted}))
+  TuiEmphasisFields (class extends Object, abstract, final):
+    all (static getter: List<ZorphyField<TuiEmphasis, Object?>>)
+    high (static const getter: ZorphyField<TuiEmphasis, TuiColor>)
+    low (static const getter: ZorphyField<TuiEmphasis, TuiColor>)
+    medium (static const getter: ZorphyField<TuiEmphasis, TuiColor>)
+    muted (static const getter: ZorphyField<TuiEmphasis, TuiColor>)
+  TuiEmphasisLenses (class extends Object, final):
+    new (const constructor: TuiEmphasisLenses Function())
+    high (getter: ZorphyLens<TuiEmphasis, TuiColor>)
+    low (getter: ZorphyLens<TuiEmphasis, TuiColor>)
+    medium (getter: ZorphyLens<TuiEmphasis, TuiColor>)
+    muted (getter: ZorphyLens<TuiEmphasis, TuiColor>)
+  TuiEmphasisMockData (class extends Object):
+    list (static method: List<TuiEmphasis> Function({int count = 10}))
+    maybeSingle (static method: TuiEmphasis? Function({int depth = 0, int seed = 0}))
+    single (static method: TuiEmphasis Function({int depth = 0, int seed = 0}))
   TuiEngineInitException (class extends TuiException):
     new (const constructor: TuiEngineInitException Function(String, {Object? cause}))
   TuiEntry (class extends Object):
@@ -1149,6 +1342,7 @@ package:zuraffa_tui/zuraffa_tui.dart:
     id (getter: String)
     isStarted (getter: bool)
     keys (getter: KeyBindings)
+    lifecycle (getter: AsyncSlice<void>)
     theme (getter: ZuraffaTuiTheme)
     configure (method: void Function(ZfaBootstrapBuilder))
     registerDescriptors (method: void Function(ZfaTypeRegistry))
@@ -1165,6 +1359,35 @@ package:zuraffa_tui/zuraffa_tui.dart:
     values (static const getter: List<TuiOverlayScope>)
   TuiRequestPort (class<T, P> extends Object, abstract, interface):
     call (method: Future<Result<T, AppFailure>> Function(P, ZfaContext))
+  TuiRouteIntent (class extends Object, sealed (immediate subtypes: TuiRoutePop, TuiRoutePush, TuiRouteReplace), immutable)
+  TuiRouteOutcome (class extends Object, immutable):
+    new (const constructor: TuiRouteOutcome Function({required bool changed, required TuiRouteRequest current}))
+    changed (getter: bool)
+    current (getter: TuiRouteRequest)
+    hashCode (getter: int)
+    == (method: bool Function(Object))
+    toString (method: String Function())
+  TuiRoutePipeline (class extends Object):
+    new (constructor: TuiRoutePipeline Function({required Result<TuiRouteOutcome, AppFailure> Function(TuiRouteIntent, ZfaContext) apply, ZfaContext? context, void Function(String, ZfaContext)? onEvent}))
+    context (getter: ZfaContext)
+    dispatch (method: Future<Result<TuiRouteOutcome, AppFailure>> Function(TuiRouteIntent))
+  TuiRoutePop (class extends TuiRouteIntent, final):
+    new (const constructor: TuiRoutePop Function())
+    hashCode (getter: int)
+    == (method: bool Function(Object))
+    toString (method: String Function())
+  TuiRoutePush (class extends TuiRouteIntent, final):
+    new (const constructor: TuiRoutePush Function(String))
+    hashCode (getter: int)
+    route (getter: String)
+    == (method: bool Function(Object))
+    toString (method: String Function())
+  TuiRouteReplace (class extends TuiRouteIntent, final):
+    new (const constructor: TuiRouteReplace Function(String))
+    hashCode (getter: int)
+    route (getter: String)
+    == (method: bool Function(Object))
+    toString (method: String Function())
   TuiRouteRequest (class extends Object, immutable):
     home (static const getter: String = 'home')
     homeRequest (static const getter: TuiRouteRequest)
@@ -1204,8 +1427,21 @@ package:zuraffa_tui/zuraffa_tui.dart:
   TuiSignals (class extends Object, abstract, interface):
     sigint (getter: Stream<ProcessSignal>)
     sigterm (getter: Stream<ProcessSignal>)
-  TuiSpacing (class extends Object, immutable):
+  TuiSpacing (class extends Object implements ZorphyValueBase, ZorphyBoundedWireEncodable, final):
+    descriptor (static const getter: ZorphyValueDescriptor<TuiSpacing>)
+    lenses (static const getter: TuiSpacingLenses = TuiSpacingLenses())
+    lgPointer (static const getter: String = '/lg')
+    mdPointer (static const getter: String = '/md')
+    smPointer (static const getter: String = '/sm')
+    xlPointer (static const getter: String = '/xl')
+    xsPointer (static const getter: String = '/xs')
+    xxsPointer (static const getter: String = '/xxs')
+    fromJson (static method: ZorphyBoundaryResult<TuiSpacing> Function(Map<String, dynamic>))
+    fromWire (static method: ZorphyBoundaryResult<TuiSpacing> Function(Map<String, Object?>, {int depth = 0, int maxDepth = 64, ZorphyWireMode mode = ZorphyWireMode.tolerant}))
+    resolvePath (static method: ZorphyLens<TuiSpacing, Object?>? Function(String))
     new (const constructor: TuiSpacing Function({required int lg, required int md, required int sm, required int xl, required int xs, required int xxs}))
+    fromTrusted (const constructor: TuiSpacing Function({required int lg, required int md, required int sm, required int xl, required int xs, required int xxs}))
+    copyWith (getter: TuiSpacingCopyWith)
     hashCode (getter: int)
     lg (getter: int)
     md (getter: int)
@@ -1214,14 +1450,71 @@ package:zuraffa_tui/zuraffa_tui.dart:
     xs (getter: int)
     xxs (getter: int)
     == (method: bool Function(Object))
-  TuiStatusColors (class extends Object, immutable):
+    toJson (method: Map<String, dynamic> Function())
+    toString (method: String Function())
+    toWire (method: Map<String, Object?> Function({int depth = 0, int maxDepth = 64}))
+  TuiSpacingCopyWith (class extends Object, abstract, interface):
+    call (method: TuiSpacing Function({int? lg, int? md, int? sm, int? xl, int? xs, int? xxs}))
+  TuiSpacingFields (class extends Object, abstract, final):
+    all (static getter: List<ZorphyField<TuiSpacing, Object?>>)
+    lg (static const getter: ZorphyField<TuiSpacing, int>)
+    md (static const getter: ZorphyField<TuiSpacing, int>)
+    sm (static const getter: ZorphyField<TuiSpacing, int>)
+    xl (static const getter: ZorphyField<TuiSpacing, int>)
+    xs (static const getter: ZorphyField<TuiSpacing, int>)
+    xxs (static const getter: ZorphyField<TuiSpacing, int>)
+  TuiSpacingLenses (class extends Object, final):
+    new (const constructor: TuiSpacingLenses Function())
+    lg (getter: ZorphyLens<TuiSpacing, int>)
+    md (getter: ZorphyLens<TuiSpacing, int>)
+    sm (getter: ZorphyLens<TuiSpacing, int>)
+    xl (getter: ZorphyLens<TuiSpacing, int>)
+    xs (getter: ZorphyLens<TuiSpacing, int>)
+    xxs (getter: ZorphyLens<TuiSpacing, int>)
+  TuiSpacingMockData (class extends Object):
+    list (static method: List<TuiSpacing> Function({int count = 10}))
+    maybeSingle (static method: TuiSpacing? Function({int depth = 0, int seed = 0}))
+    single (static method: TuiSpacing Function({int depth = 0, int seed = 0}))
+  TuiStatusColors (class extends Object implements ZorphyValueBase, ZorphyBoundedWireEncodable, final):
+    descriptor (static const getter: ZorphyValueDescriptor<TuiStatusColors>)
+    errorPointer (static const getter: String = '/error')
+    infoPointer (static const getter: String = '/info')
+    lenses (static const getter: TuiStatusColorsLenses = TuiStatusColorsLenses())
+    successPointer (static const getter: String = '/success')
+    warningPointer (static const getter: String = '/warning')
+    fromJson (static method: ZorphyBoundaryResult<TuiStatusColors> Function(Map<String, dynamic>))
+    fromWire (static method: ZorphyBoundaryResult<TuiStatusColors> Function(Map<String, Object?>, {int depth = 0, int maxDepth = 64, ZorphyWireMode mode = ZorphyWireMode.tolerant}))
+    resolvePath (static method: ZorphyLens<TuiStatusColors, Object?>? Function(String))
     new (const constructor: TuiStatusColors Function({required TuiColor error, required TuiColor info, required TuiColor success, required TuiColor warning}))
+    fromTrusted (const constructor: TuiStatusColors Function({required TuiColor error, required TuiColor info, required TuiColor success, required TuiColor warning}))
+    copyWith (getter: TuiStatusColorsCopyWith)
     error (getter: TuiColor)
     hashCode (getter: int)
     info (getter: TuiColor)
     success (getter: TuiColor)
     warning (getter: TuiColor)
     == (method: bool Function(Object))
+    toJson (method: Map<String, dynamic> Function())
+    toString (method: String Function())
+    toWire (method: Map<String, Object?> Function({int depth = 0, int maxDepth = 64}))
+  TuiStatusColorsCopyWith (class extends Object, abstract, interface):
+    call (method: TuiStatusColors Function({TuiColor? error, TuiColor? info, TuiColor? success, TuiColor? warning}))
+  TuiStatusColorsFields (class extends Object, abstract, final):
+    all (static getter: List<ZorphyField<TuiStatusColors, Object?>>)
+    error (static const getter: ZorphyField<TuiStatusColors, TuiColor>)
+    info (static const getter: ZorphyField<TuiStatusColors, TuiColor>)
+    success (static const getter: ZorphyField<TuiStatusColors, TuiColor>)
+    warning (static const getter: ZorphyField<TuiStatusColors, TuiColor>)
+  TuiStatusColorsLenses (class extends Object, final):
+    new (const constructor: TuiStatusColorsLenses Function())
+    error (getter: ZorphyLens<TuiStatusColors, TuiColor>)
+    info (getter: ZorphyLens<TuiStatusColors, TuiColor>)
+    success (getter: ZorphyLens<TuiStatusColors, TuiColor>)
+    warning (getter: ZorphyLens<TuiStatusColors, TuiColor>)
+  TuiStatusColorsMockData (class extends Object):
+    list (static method: List<TuiStatusColors> Function({int count = 10}))
+    maybeSingle (static method: TuiStatusColors? Function({int depth = 0, int seed = 0}))
+    single (static method: TuiStatusColors Function({int depth = 0, int seed = 0}))
   TuiStreamPort (class<T, P> extends Object, abstract, interface):
     call (method: Stream<T> Function(P, ZfaContext))
   TuiTerminal (class extends Object, abstract, interface):
@@ -1252,11 +1545,24 @@ package:zuraffa_tui/zuraffa_tui.dart:
     values (static const getter: List<WheelDirection>)
   ZuraffaTui (class extends Object):
     run (static method: Future<void> Function(Component, {TuiConfig? config, ZfaContext? context, KeyBindings? keys, ZuraffaTuiTheme? theme}))
-  ZuraffaTuiTheme (class extends Object, immutable):
+  ZuraffaTuiTheme (class extends Object implements ZorphyValueBase, ZorphyBoundedWireEncodable, final):
+    accentPointer (static const getter: String = '/accent')
+    backgroundPointer (static const getter: String = '/background')
+    descriptor (static const getter: ZorphyValueDescriptor<ZuraffaTuiTheme>)
+    emphasisPointer (static const getter: String = '/emphasis')
+    lenses (static const getter: ZuraffaTuiThemeLenses = ZuraffaTuiThemeLenses())
+    primaryPointer (static const getter: String = '/primary')
+    secondaryPointer (static const getter: String = '/secondary')
+    spacingPointer (static const getter: String = '/spacing')
+    statusPointer (static const getter: String = '/status')
+    fromJson (static method: ZorphyBoundaryResult<ZuraffaTuiTheme> Function(Map<String, dynamic>))
+    fromWire (static method: ZorphyBoundaryResult<ZuraffaTuiTheme> Function(Map<String, Object?>, {int depth = 0, int maxDepth = 64, ZorphyWireMode mode = ZorphyWireMode.tolerant}))
+    resolvePath (static method: ZorphyLens<ZuraffaTuiTheme, Object?>? Function(String))
     new (const constructor: ZuraffaTuiTheme Function({required TuiColor accent, required TuiColor background, required TuiEmphasis emphasis, required TuiColor primary, required TuiColor secondary, required TuiSpacing spacing, required TuiStatusColors status}))
-    defaultTheme (constructor: ZuraffaTuiTheme Function())
+    fromTrusted (const constructor: ZuraffaTuiTheme Function({required TuiColor accent, required TuiColor background, required TuiEmphasis emphasis, required TuiColor primary, required TuiColor secondary, required TuiSpacing spacing, required TuiStatusColors status}))
     accent (getter: TuiColor)
     background (getter: TuiColor)
+    copyWith (getter: ZuraffaTuiThemeCopyWith)
     emphasis (getter: TuiEmphasis)
     hashCode (getter: int)
     primary (getter: TuiColor)
@@ -1264,19 +1570,74 @@ package:zuraffa_tui/zuraffa_tui.dart:
     spacing (getter: TuiSpacing)
     status (getter: TuiStatusColors)
     == (method: bool Function(Object))
-    degrade (method: ZuraffaTuiTheme Function(TuiCapabilities))
+    toJson (method: Map<String, dynamic> Function())
     toString (method: String Function())
+    toWire (method: Map<String, Object?> Function({int depth = 0, int maxDepth = 64}))
+  ZuraffaTuiThemeCopyWith (class extends Object, abstract, interface):
+    call (method: ZuraffaTuiTheme Function({TuiColor? accent, TuiColor? background, TuiEmphasis? emphasis, TuiColor? primary, TuiColor? secondary, TuiSpacing? spacing, TuiStatusColors? status}))
+  ZuraffaTuiThemeFields (class extends Object, abstract, final):
+    accent (static const getter: ZorphyField<ZuraffaTuiTheme, TuiColor>)
+    all (static getter: List<ZorphyField<ZuraffaTuiTheme, Object?>>)
+    background (static const getter: ZorphyField<ZuraffaTuiTheme, TuiColor>)
+    emphasis (static const getter: ZorphyField<ZuraffaTuiTheme, TuiEmphasis>)
+    primary (static const getter: ZorphyField<ZuraffaTuiTheme, TuiColor>)
+    secondary (static const getter: ZorphyField<ZuraffaTuiTheme, TuiColor>)
+    spacing (static const getter: ZorphyField<ZuraffaTuiTheme, TuiSpacing>)
+    status (static const getter: ZorphyField<ZuraffaTuiTheme, TuiStatusColors>)
+  ZuraffaTuiThemeLenses (class extends Object, final):
+    new (const constructor: ZuraffaTuiThemeLenses Function())
+    accent (getter: ZorphyLens<ZuraffaTuiTheme, TuiColor>)
+    background (getter: ZorphyLens<ZuraffaTuiTheme, TuiColor>)
+    emphasis (getter: ZorphyLens<ZuraffaTuiTheme, TuiEmphasis>)
+    primary (getter: ZorphyLens<ZuraffaTuiTheme, TuiColor>)
+    secondary (getter: ZorphyLens<ZuraffaTuiTheme, TuiColor>)
+    spacing (getter: ZorphyLens<ZuraffaTuiTheme, TuiSpacing>)
+    status (getter: ZorphyLens<ZuraffaTuiTheme, TuiStatusColors>)
+  ZuraffaTuiThemeMockData (class extends Object):
+    list (static method: List<ZuraffaTuiTheme> Function({int count = 10}))
+    maybeSingle (static method: ZuraffaTuiTheme? Function({int depth = 0, int seed = 0}))
+    single (static method: ZuraffaTuiTheme Function({int depth = 0, int seed = 0}))
+  KeyBindingsBehavior (extension on KeyBindings):
+    defaults (static method: KeyBindings Function())
+    merge (static method: KeyBindings Function({Map<KeyAction, Set<String>> appOverrides = {}, KeyBindings? defaults, Map<KeyAction, Set<String>> pluginOverrides = {}}))
+    actionFor (method: KeyAction? Function(String))
+    keysFor (method: Set<String> Function(KeyAction))
+    matches (method: bool Function(String, KeyAction))
+  TuiColorBehavior (extension on TuiColor):
+    reset (static const getter: String = '\u{1b}[0m')
+    rgbOf (static method: int? Function(String))
+    hasColor (getter: bool)
+    apply (method: String Function(String, TuiCapabilities))
+    toAnsi (method: String Function(TuiCapabilities))
+  TuiConfigAccess (extension on TuiConfig):
+    defaultLogFilePath (static getter: String)
+    load (static method: TuiConfig Function({List<String> args = [], String? configFile, Map<String, String>? environment, Map<String, Object?>? fileValues}))
+    logFile (getter: String)
+    logLevel (getter: TuiLogLevel)
+    mouseEnabled (getter: bool)
+    poolUrl (getter: String)
+    refreshPeriod (getter: Duration)
+    route (getter: String?)
+    themeName (getter: String)
+    tokenSource (getter: String)
+    raw (method: String? Function(String))
+    renderHelp (method: String Function({String executable = 'zuraffa_tui_app'}))
+    resolveTheme (method: ZuraffaTuiTheme Function())
   TuiContextMetadata (extension on ZfaContext):
     tuiConfig (getter: TuiConfig?)
     tuiLog (getter: TuiLog?)
   TuiSessionContext (extension on BuildContext):
     tuiSession (getter: TuiSessionScope?)
+  ZuraffaTuiThemeDefaults (extension on ZuraffaTuiTheme):
+    defaultTheme (static method: ZuraffaTuiTheme Function())
+    degrade (method: ZuraffaTuiTheme Function(TuiCapabilities))
   Container@1 (type alias for Container@2)
   LogLineParser (type alias for LogLine Function(String, int))
   OverlayKeyHandler (type alias for bool Function(KeyboardEvent))
   ProcessStarter (type alias for Future<void> Function(String, List<String>))
   TickerCancel (type alias for void Function())
   TickerSchedule (type alias for void Function() Function(Duration, void Function()))
+  TuiRouteApply (type alias for Result<TuiRouteOutcome, AppFailure> Function(TuiRouteIntent, ZfaContext))
   TuiScreenBuilder (type alias for Component Function(TuiRouteRequest))
   TuiScreenRunner (type alias for Future<void> Function(Component, {ZfaContext? context, KeyBindings? keys, ZuraffaTuiTheme? theme}))
 dart:_http:
@@ -1306,9 +1667,9 @@ dart:io:
   ProcessSignal (referenced)
 dart:math:
   Random (referenced)
-package:nocterm/src/backend/terminal_backend.dart (^0.9.0):
+package:nocterm_plus/src/backend/terminal_backend.dart (^0.9.0):
   TerminalBackend (referenced)
-package:nocterm/src/components/basic.dart (^0.9.0):
+package:nocterm_plus/src/components/basic.dart (^0.9.0):
   Axis (referenced)
   Center (see above)
   Column (see above)
@@ -1322,46 +1683,46 @@ package:nocterm/src/components/basic.dart (^0.9.0):
   Text (see above)
   TextBaseline (referenced)
   VerticalDirection (referenced)
-package:nocterm/src/components/decorated_box.dart (^0.9.0):
+package:nocterm_plus/src/components/decorated_box.dart (^0.9.0):
   Container@2 (referenced)
-package:nocterm/src/components/divider.dart (^0.9.0):
+package:nocterm_plus/src/components/divider.dart (^0.9.0):
   Divider (see above)
   DividerStyle (referenced)
   RenderDivider (referenced)
-package:nocterm/src/components/focus_scope.dart (^0.9.0):
+package:nocterm_plus/src/components/focus_scope.dart (^0.9.0):
   FocusScope (see above)
-package:nocterm/src/components/focusable.dart (^0.9.0):
+package:nocterm_plus/src/components/focusable.dart (^0.9.0):
   Focusable (see above)
   FocusableElement (referenced)
-package:nocterm/src/components/list_view.dart (^0.9.0):
+package:nocterm_plus/src/components/list_view.dart (^0.9.0):
   ListView (see above)
-package:nocterm/src/components/progress_bar.dart (^0.9.0):
+package:nocterm_plus/src/components/progress_bar.dart (^0.9.0):
   ProgressBar (see above)
   ProgressBarBorderStyle (referenced)
   RenderProgressBar (referenced)
-package:nocterm/src/components/render_stack.dart (^0.9.0):
+package:nocterm_plus/src/components/render_stack.dart (^0.9.0):
   RenderStack (referenced)
   Stack (see above)
-package:nocterm/src/components/render_text.dart (^0.9.0):
+package:nocterm_plus/src/components/render_text.dart (^0.9.0):
   RenderText (referenced)
-package:nocterm/src/components/scroll_controller.dart (^0.9.0):
+package:nocterm_plus/src/components/scroll_controller.dart (^0.9.0):
   ChangeNotifier (referenced)
   ScrollController (referenced)
-package:nocterm/src/components/scrollbar.dart (^0.9.0):
+package:nocterm_plus/src/components/scrollbar.dart (^0.9.0):
   Scrollbar (see above)
-package:nocterm/src/components/spacer.dart (^0.9.0):
+package:nocterm_plus/src/components/spacer.dart (^0.9.0):
   Spacer (see above)
-package:nocterm/src/components/stack.dart (^0.9.0):
+package:nocterm_plus/src/components/stack.dart (^0.9.0):
   AlignmentGeometry (referenced)
   Clip (referenced)
   StackFit (referenced)
   TextDirection (referenced)
-package:nocterm/src/components/text_field.dart (^0.9.0):
+package:nocterm_plus/src/components/text_field.dart (^0.9.0):
   CursorStyle (referenced)
   InputDecoration (referenced)
   TextEditingController (referenced)
   TextField (see above)
-package:nocterm/src/framework/framework.dart (^0.9.0):
+package:nocterm_plus/src/framework/framework.dart (^0.9.0):
   BuildContext (referenced)
   Component (referenced)
   EdgeInsets (referenced)
@@ -1373,44 +1734,61 @@ package:nocterm/src/framework/framework.dart (^0.9.0):
   State (referenced)
   StatefulComponent (referenced)
   StatelessComponent (referenced)
-package:nocterm/src/keyboard/keyboard_event.dart (^0.9.0):
+package:nocterm_plus/src/keyboard/keyboard_event.dart (^0.9.0):
   KeyboardEvent (referenced)
-package:nocterm/src/keyboard/mouse_event.dart (^0.9.0):
+package:nocterm_plus/src/keyboard/mouse_event.dart (^0.9.0):
   MouseEvent (referenced)
-package:nocterm/src/navigation/navigator.dart (^0.9.0):
+package:nocterm_plus/src/navigation/navigator.dart (^0.9.0):
   Navigator (see above)
   NavigatorState (referenced)
-package:nocterm/src/navigation/navigator_observer.dart (^0.9.0):
+package:nocterm_plus/src/navigation/navigator_observer.dart (^0.9.0):
   NavigatorObserver (referenced)
-package:nocterm/src/navigation/overlay.dart (^0.9.0):
+package:nocterm_plus/src/navigation/overlay.dart (^0.9.0):
   OverlayEntry@2 (referenced)
-package:nocterm/src/navigation/pop_behavior.dart (^0.9.0):
+package:nocterm_plus/src/navigation/pop_behavior.dart (^0.9.0):
   PopBehavior (referenced)
-package:nocterm/src/navigation/route.dart (^0.9.0):
+package:nocterm_plus/src/navigation/route.dart (^0.9.0):
   Route (referenced)
-package:nocterm/src/navigation/route_settings.dart (^0.9.0):
+package:nocterm_plus/src/navigation/route_settings.dart (^0.9.0):
   RouteSettings (referenced)
-package:nocterm/src/size.dart (^0.9.0):
+package:nocterm_plus/src/size.dart (^0.9.0):
   Size (referenced)
-package:nocterm/src/style.dart (^0.9.0):
+package:nocterm_plus/src/style.dart (^0.9.0):
   Color (see above)
   FontStyle (see above)
   FontWeight (see above)
   TextDecoration (referenced)
   TextStyle (see above)
-package:nocterm/src/text/text_layout_engine.dart (^0.9.0):
+package:nocterm_plus/src/text/text_layout_engine.dart (^0.9.0):
   TextAlign (referenced)
   TextOverflow (referenced)
-package:zuraffa_core/src/durable/module/zfa_module.dart (^8.0.0-dev.45):
+package:zorphy_annotation/src/archetype_bases.dart (^3.9.6):
+  ZorphyBoundedWireEncodable (referenced)
+  ZorphyValueBase (referenced)
+package:zorphy_annotation/src/boundary.dart (^3.9.6):
+  ZorphyBoundaryResult (referenced)
+package:zorphy_annotation/src/lens.dart (^3.9.6):
+  ZorphyLens (referenced)
+package:zorphy_annotation/src/zorphy_entity_descriptor.dart (^3.9.6):
+  ZorphyValueDescriptor (referenced)
+package:zorphy_annotation/src/zorphy_field.dart (^3.9.6):
+  ZorphyField (referenced)
+package:zorphy_annotation/src/zorphy_wire_mode.dart (^3.9.6):
+  ZorphyWireMode (referenced)
+package:zuraffa_core/src/durable/module/zfa_module.dart (^8.0.0-dev.51):
   ZfaBootstrapBuilder (referenced)
   ZfaModule (referenced)
-package:zuraffa_core/src/durable/store/zfa_type_registry.dart (^8.0.0-dev.45):
+package:zuraffa_core/src/durable/store/zfa_type_registry.dart (^8.0.0-dev.51):
   ZfaTypeRegistry (referenced)
-package:zuraffa_core/src/runtime/context/cancellation_token.dart (^8.0.0-dev.45):
+package:zuraffa_core/src/runtime/context/cancellation_token.dart (^8.0.0-dev.51):
   CancellationToken (referenced)
-package:zuraffa_core/src/runtime/context/zfa_context.dart (^8.0.0-dev.45):
+package:zuraffa_core/src/runtime/context/zfa_context.dart (^8.0.0-dev.51):
   ZfaContext (referenced)
-package:zuraffa_core/src/runtime/failure/app_failure.dart (^8.0.0-dev.45):
+package:zuraffa_core/src/runtime/failure/app_failure.dart (^8.0.0-dev.51):
   AppFailure (referenced)
-package:zuraffa_core/src/runtime/failure/result.dart (^8.0.0-dev.45):
+package:zuraffa_core/src/runtime/failure/result.dart (^8.0.0-dev.51):
   Result (referenced)
+package:zuraffa_core/src/runtime/signals/zfa_signals.dart (^8.0.0-dev.51):
+  ZfaSignal (referenced)
+package:zuraffa_core/src/runtime/state/async_slice.dart (^8.0.0-dev.51):
+  AsyncSlice (referenced)

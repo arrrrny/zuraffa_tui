@@ -33,58 +33,61 @@ export 'ports.dart';
 
 /// The renderable state a [Binding] exposes to its owning screen.
 ///
-/// Sealed family so screen `build` methods can `switch` exhaustively over
-/// the three states without an `else` fallback (SC-004: the UI never holds a
-/// parallel copy of the domain value — it reads from this.state directly).
+/// The state IS one [AsyncSlice] (the v8 kernel vocabulary, ZFA007): idle
+/// before anything is requested, loading while a refresh is in flight, ready
+/// with the last successful value, failed with the typed failure plus the last
+/// successful value as `staleData`. The boolean getters are views over the
+/// slice, never stored lifecycle flags.
 @immutable
 class BindingState<T> {
-  const BindingState._({
-    this.value,
-    this.failure,
-    required this.isInitial,
-    required this.isInFlight,
-  });
+  const BindingState._(this.slice);
 
-  /// Initial state — no value yet, no failure, no in-flight refresh.
-  const BindingState.initial()
-    : this._(value: null, failure: null, isInitial: true, isInFlight: false);
+  /// Initial state — nothing requested yet ([AsyncSlice.idle]).
+  BindingState.initial() : this._(AsyncSlice<T>.idle());
 
-  /// Loaded state — last successful domain value (failure cleared).
-  factory BindingState.value(T value) => BindingState<T>._(
-    value: value,
-    failure: null,
-    isInitial: false,
-    isInFlight: false,
-  );
+  /// Loaded state — last successful domain value.
+  BindingState.value(T value)
+    : this._(AsyncSlice<T>.ready(data: value, isRefreshing: false));
 
-  /// In-flight state — last successful value retained, refresh in progress.
-  factory BindingState.inFlight(T? previousValue) => BindingState<T>._(
-    value: previousValue,
-    failure: null,
-    isInitial: false,
-    isInFlight: true,
-  );
-
-  /// Failure state — last successful value retained (FR-007).
-  factory BindingState.failure(AppFailure failure, {T? previousValue}) =>
-      BindingState<T>._(
-        value: previousValue,
-        failure: failure,
-        isInitial: false,
-        isInFlight: false,
+  /// In-flight state — a refresh is running; the last successful value (when
+  /// there is one) stays visible as a refreshing ready slice.
+  BindingState.inFlight(T? previousValue)
+    : this._(
+        previousValue == null
+            ? AsyncSlice<T>.loading()
+            : AsyncSlice<T>.ready(data: previousValue, isRefreshing: true),
       );
 
+  /// Failure state — typed failure, with the last successful value retained
+  /// as the slice's `staleData` (FR-007).
+  BindingState.failure(AppFailure failure, {T? previousValue})
+    : this._(AsyncSlice<T>.failed(failure: failure, staleData: previousValue));
+
+  /// The v8 async slice this state carries.
+  final AsyncSlice<T> slice;
+
   /// The last successful domain value, or `null` if none has been received.
-  final T? value;
+  T? get value => switch (slice) {
+    AsyncSliceReady<T>(:final data) => data,
+    AsyncSliceFailed<T>(:final staleData) => staleData,
+    AsyncSliceIdle<T>() || AsyncSliceLoading<T>() => null,
+  };
 
   /// The last failure, or `null` if there is no renderable failure.
-  final AppFailure? failure;
+  AppFailure? get failure => switch (slice) {
+    AsyncSliceFailed<T>(:final failure) => failure,
+    _ => null,
+  };
 
-  /// Whether this is the initial state (no value, no failure).
-  final bool isInitial;
+  /// Whether this is the initial state (nothing requested yet).
+  bool get isInitial => slice is AsyncSliceIdle<T>;
 
   /// Whether a refresh is currently in-flight.
-  final bool isInFlight;
+  bool get isInFlight => switch (slice) {
+    AsyncSliceLoading<T>() => true,
+    AsyncSliceReady<T>(:final isRefreshing) => isRefreshing,
+    _ => false,
+  };
 
   /// Whether a value has been received (success or retained-on-failure).
   bool get hasValue => value != null;
@@ -93,27 +96,15 @@ class BindingState<T> {
   bool get hasFailure => failure != null;
 
   @override
-  String toString() {
-    if (isInitial) return 'BindingState<T>.initial()';
-    if (isInFlight) return 'BindingState<T>.inFlight($value)';
-    if (failure != null) {
-      return 'BindingState<T>.failure($failure, value: $value)';
-    }
-    return 'BindingState<T>.value($value)';
-  }
+  String toString() => 'BindingState<T>($slice)';
 
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      other is BindingState<T> &&
-          runtimeType == other.runtimeType &&
-          value == other.value &&
-          failure == other.failure &&
-          isInitial == other.isInitial &&
-          isInFlight == other.isInFlight;
+      other is BindingState<T> && slice == other.slice;
 
   @override
-  int get hashCode => Object.hash(value, failure, isInitial, isInFlight);
+  int get hashCode => slice.hashCode;
 }
 
 /// The base class for all Zuraffa TUI [Binding]s.
@@ -144,16 +135,23 @@ abstract class Binding<T> {
   /// propagates here and triggers [dispose] (FR-009 / FR-007 edge case).
   CancellationToken get cancelToken => _context.cancellation;
 
-  /// The current renderable state exposed to the screen.
+  /// The current renderable state exposed to the screen, as a v8 [ZfaSignal].
   ///
-  /// Initialized to [BindingState.initial]. Updated by:
-  /// * [onValue] on a successful domain value, and
-  /// * [onFailure] on a failure (retains the previous value).
-  BindingState<T> _state = BindingState<T>.initial();
-  BindingState<T> get state => _state;
+  /// Initialized to [BindingState.initial], written by [emitValue],
+  /// [emitFailure] and [markInFlight]. A screen may subscribe to it with a
+  /// `ZfaEffect` (or a `SignalBuilder`) instead of passing callbacks.
+  late final ZfaSignal<BindingState<T>> _stateSignal =
+      ZfaSignal<BindingState<T>>(this, BindingState<T>.initial());
+
+  /// The current renderable state.
+  BindingState<T> get state => _stateSignal.value;
+
+  /// The reactive state signal: reading it inside a [ZfaEffect] or
+  /// [ZfaComputed] subscribes that node to every state change.
+  ZfaSignal<BindingState<T>> get stateSignal => _stateSignal;
 
   /// The last successful value, or `null`.
-  T? get value => _state.value;
+  T? get value => state.value;
 
   /// Hook invoked when the binding receives a successful domain value.
   ///
@@ -188,7 +186,7 @@ abstract class Binding<T> {
   /// [onValue]. Used by subclasses when their source emits a value.
   @protected
   void emitValue(T value) {
-    _state = BindingState<T>.value(value);
+    _stateSignal.value = BindingState<T>.value(value);
     onValue(value);
   }
 
@@ -197,7 +195,10 @@ abstract class Binding<T> {
   /// emits a failure.
   @protected
   void emitFailure(AppFailure failure) {
-    _state = BindingState<T>.failure(failure, previousValue: _state.value);
+    _stateSignal.value = BindingState<T>.failure(
+      failure,
+      previousValue: _stateSignal.value.value,
+    );
     onFailure(failure);
   }
 
@@ -205,7 +206,7 @@ abstract class Binding<T> {
   /// retained). Used by subclasses when a refresh starts.
   @protected
   void markInFlight() {
-    _state = BindingState<T>.inFlight(_state.value);
+    _stateSignal.value = BindingState<T>.inFlight(_stateSignal.value.value);
   }
 }
 

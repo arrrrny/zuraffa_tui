@@ -45,9 +45,9 @@ extension TuiContextMetadata on ZfaContext {
 ///   cancellation tree, so cancelling the context closes the TUI the same way
 ///   the v7 token did.
 /// * [theme] — the shared [ZuraffaTuiTheme] applied to every screen
-///   (FR-005). When `null`, defaults to [ZuraffaTuiTheme.defaultTheme].
+///   (FR-005). When `null`, defaults to [ZuraffaTuiThemeDefaults.defaultTheme].
 /// * [keys] — canonical [KeyBindings] with plugin / app override precedence
-///   (FR-006). When `null`, defaults to [KeyBindings.defaults].
+///   (FR-006). When `null`, defaults to [KeyBindingsBehavior.defaults].
 /// * [config] — resolved [TuiConfig]. When given, its log level and log file
 ///   install a [TuiLog] for the session and both the config and the logger are
 ///   published on the context metadata (see [TuiContextMetadata]). Its theme
@@ -59,7 +59,7 @@ extension TuiContextMetadata on ZfaContext {
 ///   await ZuraffaTui.run(
 ///     const HelloScreen(),
 ///     context: appContext,
-///     config: TuiConfig.load(args: args),
+///     config: TuiConfigAccess.load(args: args),
 ///   );
 /// }
 /// ```
@@ -94,8 +94,10 @@ class ZuraffaTui {
     }
 
     final resolvedTheme =
-        theme ?? config?.resolveTheme() ?? ZuraffaTuiTheme.defaultTheme();
-    final resolvedKeys = keys ?? KeyBindings.defaults();
+        theme ??
+        config?.resolveTheme() ??
+        ZuraffaTuiThemeDefaults.defaultTheme();
+    final resolvedKeys = keys ?? KeyBindingsBehavior.defaults();
 
     // Install the file logger and publish both knobs on the context metadata:
     // the TUI owns the alternate screen, so diagnostics go to the file and

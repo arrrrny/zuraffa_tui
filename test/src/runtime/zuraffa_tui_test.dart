@@ -38,7 +38,7 @@ void main() {
     test('A2: config and logger are exposed through the ZfaContext', () {
       final dir = Directory.systemTemp.createTempSync('tui-runtime-');
       addTearDown(() => dir.deleteSync(recursive: true));
-      final config = TuiConfig.load(
+      final config = TuiConfigAccess.load(
         args: ['--log-level', 'debug'],
         environment: const {},
       );
@@ -64,7 +64,7 @@ void main() {
       await expectLater(
         ZuraffaTui.run(
           const _DemoScreen(),
-          config: TuiConfig.load(args: ['--help'], environment: const {}),
+          config: TuiConfigAccess.load(args: ['--help'], environment: const {}),
         ),
         completes,
       );
@@ -74,7 +74,7 @@ void main() {
       final dir = Directory.systemTemp.createTempSync('tui-runtime-');
       addTearDown(() => dir.deleteSync(recursive: true));
       final context = _CapturingContext(ZfaContext.root());
-      final config = TuiConfig.load(
+      final config = TuiConfigAccess.load(
         args: ['--log-file', '${dir.path}/app.log'],
         environment: const {},
       );
