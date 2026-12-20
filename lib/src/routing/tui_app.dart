@@ -2,13 +2,18 @@
 /// session state and the overlay host (issue #16).
 library;
 
+import 'dart:async';
+
 import 'package:nocterm_plus/nocterm.dart' as nocterm;
+import 'package:zuraffa_core/runtime.dart';
 
 import '../command/command_registry.dart';
 import '../config/tui_config.dart';
 import '../core/component.dart';
 import '../core/stateful_screen.dart';
+import '../runtime/zuraffa_tui.dart';
 import 'tui_route.dart';
+import 'tui_route_pipeline.dart';
 import 'tui_session.dart';
 
 export 'tui_route.dart';
@@ -94,7 +99,15 @@ class TuiApp extends StatefulScreen {
     this.onExitAtRoot,
     this.commands,
     this.onExitBlocked,
+    this.context,
   });
+
+  /// The ambient v8 context the router pipeline runs under.
+  ///
+  /// Pass the session context (the one `ZuraffaTui.run` hands its root) so
+  /// the router inherits its cancellation tree and its `TuiLog` metadata.
+  /// When omitted the shell mints a fresh root context.
+  final ZfaContext? context;
 
   /// The route table: route name to screen builder.
   final Map<String, TuiScreenBuilder> routes;
@@ -134,6 +147,7 @@ class TuiApp extends StatefulScreen {
     void Function()? onExitAtRoot,
     TuiCommandRegistry? commands,
     void Function()? onExitBlocked,
+    ZfaContext? context,
   }) {
     return TuiApp(
       key: key,
@@ -144,6 +158,7 @@ class TuiApp extends StatefulScreen {
       onExitAtRoot: onExitAtRoot,
       commands: commands,
       onExitBlocked: onExitBlocked,
+      context: context,
     );
   }
 
@@ -160,6 +175,7 @@ class TuiApp extends StatefulScreen {
     onExitAtRoot: onExitAtRoot,
     commands: commands,
     onExitBlocked: onExitBlocked,
+    context: context,
   );
 
   @override
@@ -222,35 +238,114 @@ class TuiAppState extends TuiScreenState<TuiApp> {
   /// Whether there is a route beneath the current one.
   bool get canPop => _stack.length > 1;
 
+  /// The router pipeline: every navigation mutation is one typed intent
+  /// through the middleware onion (issue #57).
+  late final TuiRoutePipeline _routePipeline = TuiRoutePipeline(
+    apply: _applyRoute,
+    context: component.context,
+    onEvent: (event, context) => context.tuiLog?.debug('tui.router: $event'),
+  );
+
+  /// The outcome of the last dispatched intent.
+  ///
+  /// The [TuiRouteApply] handler runs synchronously inside
+  /// [TuiRoutePipeline.dispatch], so the synchronous navigation methods read
+  /// the outcome as soon as the dispatch call returns.
+  TuiRouteOutcome? _lastOutcome;
+
+  /// Dispatches [intent] through the router pipeline.
+  void _navigate(TuiRouteIntent intent) {
+    _lastOutcome = null;
+    unawaited(_routePipeline.dispatch(intent));
+  }
+
+  /// Applies [intent] to the navigation stack (the pipeline's innermost step).
+  ///
+  /// Runs synchronously: the public navigation methods depend on it.
+  Result<TuiRouteOutcome, AppFailure> _applyRoute(
+    TuiRouteIntent intent,
+    ZfaContext context,
+  ) {
+    final result = _applyIntent(intent, context);
+    _lastOutcome = result.valueOrNull;
+    return result;
+  }
+
+  Result<TuiRouteOutcome, AppFailure> _applyIntent(
+    TuiRouteIntent intent,
+    ZfaContext context,
+  ) {
+    switch (intent) {
+      case TuiRoutePush(:final route):
+        final frame = _resolve(route);
+        if (frame == null) {
+          return Err<TuiRouteOutcome, AppFailure>(
+            AppFailure.notFound(message: 'No route registered for "$route"'),
+          );
+        }
+        _hideRouteOverlays(_stack.last.id);
+        setState(() => _stack.add(frame));
+        _baseEntry.markNeedsBuild();
+        return Ok<TuiRouteOutcome, AppFailure>(
+          TuiRouteOutcome(changed: true, current: frame.request),
+        );
+      case TuiRoutePop():
+        if (!canPop) {
+          return Ok<TuiRouteOutcome, AppFailure>(
+            TuiRouteOutcome(changed: false, current: current),
+          );
+        }
+        final frame = _stack.removeLast();
+        _removeRouteOverlays(frame.id);
+        setState(() {});
+        _showRouteOverlays(_stack.last.id);
+        _baseEntry.markNeedsBuild();
+        return Ok<TuiRouteOutcome, AppFailure>(
+          TuiRouteOutcome(changed: true, current: current),
+        );
+      case TuiRouteReplace(:final route):
+        final frame = _resolve(route);
+        if (frame == null) {
+          return Err<TuiRouteOutcome, AppFailure>(
+            AppFailure.notFound(message: 'No route registered for "$route"'),
+          );
+        }
+        final replaced = _stack.removeLast();
+        _removeRouteOverlays(replaced.id);
+        _stack.add(frame);
+        setState(() {});
+        _showRouteOverlays(_stack.last.id);
+        _baseEntry.markNeedsBuild();
+        return Ok<TuiRouteOutcome, AppFailure>(
+          TuiRouteOutcome(changed: true, current: frame.request),
+        );
+    }
+  }
+
+  void _requireRoute(String route) {
+    if (_resolve(route) != null) return;
+    throw ArgumentError.value(
+      route,
+      'route',
+      'No route registered for "$route" '
+          '(known: ${component.routes.keys.join(', ')})',
+    );
+  }
+
   /// Pushes [route] (e.g. `tasks/123`) on top of the stack.
   ///
   /// Throws [ArgumentError] when no route in the table matches.
   void push(String route) {
-    final frame = _resolve(route);
-    if (frame == null) {
-      throw ArgumentError.value(
-        route,
-        'route',
-        'No route registered for "$route" '
-            '(known: ${component.routes.keys.join(', ')})',
-      );
-    }
-    _hideRouteOverlays(_stack.last.id);
-    setState(() => _stack.add(frame));
-    _baseEntry.markNeedsBuild();
+    _requireRoute(route);
+    _navigate(TuiRoutePush(route));
   }
 
   /// Pops the current route, removing its route-scoped overlays.
   ///
   /// Returns `false` at the root (nothing to pop).
   bool pop() {
-    if (!canPop) return false;
-    final frame = _stack.removeLast();
-    _removeRouteOverlays(frame.id);
-    setState(() {});
-    _showRouteOverlays(_stack.last.id);
-    _baseEntry.markNeedsBuild();
-    return true;
+    _navigate(const TuiRoutePop());
+    return _lastOutcome?.changed ?? false;
   }
 
   /// Replaces the current route in place: the back stack is unchanged above
@@ -258,21 +353,8 @@ class TuiAppState extends TuiScreenState<TuiApp> {
   ///
   /// Throws [ArgumentError] when no route in the table matches.
   void replace(String route) {
-    final frame = _resolve(route);
-    if (frame == null) {
-      throw ArgumentError.value(
-        route,
-        'route',
-        'No route registered for "$route" '
-            '(known: ${component.routes.keys.join(', ')})',
-      );
-    }
-    final replaced = _stack.removeLast();
-    _removeRouteOverlays(replaced.id);
-    _stack.add(frame);
-    setState(() {});
-    _showRouteOverlays(_stack.last.id);
-    _baseEntry.markNeedsBuild();
+    _requireRoute(route);
+    _navigate(TuiRouteReplace(route));
   }
 
   /// Inserts an overlay above the current screen.

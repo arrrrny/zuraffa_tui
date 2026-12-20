@@ -30,6 +30,7 @@ export 'src/logging/tui_log.dart';
 export 'src/module/tui_module.dart';
 export 'src/routing/tui_app.dart';
 export 'src/routing/tui_route.dart';
+export 'src/routing/tui_route_pipeline.dart';
 export 'src/routing/tui_session.dart';
 export 'src/runtime/mouse_reporting.dart';
 export 'src/runtime/signal_builder.dart';
