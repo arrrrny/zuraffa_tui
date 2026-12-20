@@ -47,7 +47,7 @@ extension TuiContextMetadata on ZfaContext {
 /// * [theme] — the shared [ZuraffaTuiTheme] applied to every screen
 ///   (FR-005). When `null`, defaults to [ZuraffaTuiThemeDefaults.defaultTheme].
 /// * [keys] — canonical [KeyBindings] with plugin / app override precedence
-///   (FR-006). When `null`, defaults to [KeyBindings.defaults].
+///   (FR-006). When `null`, defaults to [KeyBindingsBehavior.defaults].
 /// * [config] — resolved [TuiConfig]. When given, its log level and log file
 ///   install a [TuiLog] for the session and both the config and the logger are
 ///   published on the context metadata (see [TuiContextMetadata]). Its theme

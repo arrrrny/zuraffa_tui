@@ -69,6 +69,8 @@ class _SignalBuilderState extends nocterm.State<SignalBuilder> {
   @override
   nocterm.Component build(nocterm.BuildContext context) {
     _effect ??= ZfaEffect(this, _track);
-    return _child!;
+    // Inside a zfaBatch the effect's first run is deferred, so _child is
+    // still null here: call the builder once eagerly instead of asserting.
+    return _child ??= component.builder(context);
   }
 }

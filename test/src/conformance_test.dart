@@ -10,7 +10,7 @@ import 'package:zuraffa_core/runtime.dart';
 ///
 /// 1. Each TUI uses the shared theme vocabulary (colors, emphasis, spacing,
 ///    status semantics) from [ZuraffaTuiThemeDefaults.defaultTheme].
-/// 2. Each TUI uses the canonical keyboard defaults from [KeyBindings.defaults]
+/// 2. Each TUI uses the canonical keyboard defaults from [KeyBindingsBehavior.defaults]
 ///    (FR-006).
 /// 3. One configured override (plugin or app) takes precedence while
 ///    unoverridden keys retain their defaults.

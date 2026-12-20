@@ -246,29 +246,19 @@ class TuiAppState extends TuiScreenState<TuiApp> {
     onEvent: (event, context) => context.tuiLog?.debug('tui.router: $event'),
   );
 
-  /// The outcome of the last dispatched intent.
-  ///
-  /// The [TuiRouteApply] handler runs synchronously inside
-  /// [TuiRoutePipeline.dispatch], so the synchronous navigation methods read
-  /// the outcome as soon as the dispatch call returns.
-  TuiRouteOutcome? _lastOutcome;
-
   /// Dispatches [intent] through the router pipeline.
   void _navigate(TuiRouteIntent intent) {
-    _lastOutcome = null;
     unawaited(_routePipeline.dispatch(intent));
   }
 
   /// Applies [intent] to the navigation stack (the pipeline's innermost step).
   ///
-  /// Runs synchronously: the public navigation methods depend on it.
+  /// Runs synchronously: the navigation stack mutates before dispatch returns.
   Result<TuiRouteOutcome, AppFailure> _applyRoute(
     TuiRouteIntent intent,
     ZfaContext context,
   ) {
-    final result = _applyIntent(intent, context);
-    _lastOutcome = result.valueOrNull;
-    return result;
+    return _applyIntent(intent, context);
   }
 
   Result<TuiRouteOutcome, AppFailure> _applyIntent(
@@ -344,8 +334,9 @@ class TuiAppState extends TuiScreenState<TuiApp> {
   ///
   /// Returns `false` at the root (nothing to pop).
   bool pop() {
+    if (!canPop) return false;
     _navigate(const TuiRoutePop());
-    return _lastOutcome?.changed ?? false;
+    return true;
   }
 
   /// Replaces the current route in place: the back stack is unchanged above

@@ -20,16 +20,33 @@ enum CommandRunPolicy {
   queue,
 }
 
+/// The error a run's action threw, captured for that run only.
+///
+/// Cancellation is cooperative, so an older action can still throw after a
+/// newer run started. Keeping the capture on the pass (one holder per run)
+/// means that late throw can never overwrite the newer run's failure.
+class _ErrorCapture {
+  Object? error;
+  StackTrace? stackTrace;
+}
+
 /// One pass of a command run through the middleware onion.
 @immutable
 class _CommandPass<T> {
-  const _CommandPass({required this.generation, required this.token});
+  const _CommandPass({
+    required this.generation,
+    required this.token,
+    required this.capture,
+  });
 
   /// The run generation this pass belongs to.
   final int generation;
 
   /// The cancellation token of the run's child context.
   final CancellationToken token;
+
+  /// Where this run's action records its throw.
+  final _ErrorCapture capture;
 }
 
 /// The cooperative-cancellation checkpoint as a middleware layer.
@@ -129,9 +146,6 @@ class TuiCommand<T> {
   final List<_QueuedRun<T>> _queue = <_QueuedRun<T>>[];
   final List<void Function()> _listeners = <void Function()>[];
 
-  Object? _lastError;
-  StackTrace? _lastStackTrace;
-
   /// The current state of the command.
   CommandState<T> get state => _stateSignal.value;
 
@@ -221,39 +235,45 @@ class TuiCommand<T> {
     _token = token;
     _registry?.register(this);
     _setState(CommandRunning<T>());
-    return _execute(generation, token, runContext);
+    return _execute(generation, token, runContext, _ErrorCapture());
   }
 
   Future<T?> _execute(
     int generation,
     CancellationToken token,
     ZfaContext context,
+    _ErrorCapture capture,
   ) async {
-    _lastError = null;
-    _lastStackTrace = null;
     final result = await _pipeline.run(
-      _CommandPass<T>(generation: generation, token: token),
+      _CommandPass<T>(generation: generation, token: token, capture: capture),
       context,
       handler: _runAction,
     );
-    if (_isStale(generation, token)) return null;
-
-    _registry?.unregister(this);
-    _token = null;
     try {
-      switch (result) {
-        case Ok<T, AppFailure>(:final value):
-          _setState(CommandSuccess<T>(value));
-          _flashFor(() => _successMessage?.call(value), FlashKind.success);
-          return value;
-        case Err<T, AppFailure>(:final failure):
-          final error = _lastError ?? failure;
-          _setState(CommandFailure<T>(error, _lastStackTrace));
-          _flashFor(() => _failureMessage?.call(error), FlashKind.failure);
-          return null;
+      if (_isStale(generation, token)) return null;
+
+      _registry?.unregister(this);
+      _token = null;
+      try {
+        switch (result) {
+          case Ok<T, AppFailure>(:final value):
+            _setState(CommandSuccess<T>(value));
+            _flashFor(() => _successMessage?.call(value), FlashKind.success);
+            return value;
+          case Err<T, AppFailure>(:final failure):
+            final error = capture.error ?? failure;
+            _setState(CommandFailure<T>(error, capture.stackTrace));
+            _flashFor(() => _failureMessage?.call(error), FlashKind.failure);
+            return null;
+        }
+      } finally {
+        _drainQueue();
       }
     } finally {
-      _drainQueue();
+      // The run's token is a child of the base context, and only
+      // cancellation detaches it: a settled run cancels its own token so
+      // runs do not accumulate children on the long-lived base context.
+      token.cancel('TuiCommand run settled');
     }
   }
 
@@ -266,8 +286,8 @@ class TuiCommand<T> {
     try {
       return Ok<T, AppFailure>(await _action(pass.token));
     } catch (error, stackTrace) {
-      _lastError = error;
-      _lastStackTrace = stackTrace;
+      pass.capture.error = error;
+      pass.capture.stackTrace = stackTrace;
       return Err<T, AppFailure>(AppFailure.from(error, stackTrace));
     }
   }

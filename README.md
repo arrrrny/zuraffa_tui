@@ -85,8 +85,8 @@ bindings through its constructor:
 
 ```dart
 final module = TuiModule(
-  theme: ZuraffaTuiTheme.defaultTheme(),
-  keys: KeyBindings.defaults(),
+  theme: ZuraffaTuiThemeDefaults.defaultTheme(),
+  keys: KeyBindingsBehavior.defaults(),
 );
 ```
 
@@ -174,7 +174,7 @@ JSON/TOML file > defaults.
 
 ```dart
 Future<void> main(List<String> args) async {
-  final config = TuiConfig.load(args: args);
+  final config = TuiConfigAccess.load(args: args);
   if (config.helpRequested) {
     print(config.renderHelp());
     return;

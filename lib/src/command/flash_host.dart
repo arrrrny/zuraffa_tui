@@ -67,7 +67,10 @@ class FlashNotifier {
   bool _disposed = false;
 
   /// The message currently displayed, or `null`.
-  FlashNotice? get current => _current.value;
+  ///
+  /// After [dispose] the backing signal is released (reading it throws), so
+  /// the getter keeps answering `null` instead.
+  FlashNotice? get current => _disposed ? null : _current.value;
 
   /// The current message as a v8 [ZfaSignal]: reading it inside a
   /// [ZfaEffect] or [ZfaComputed] subscribes that node to message changes.
