@@ -201,7 +201,7 @@ void main() {
     test(
       'the --route config flag deep-links through TuiApp.fromConfig',
       () async {
-        final config = TuiConfig.load(
+        final config = TuiConfigAccess.load(
           args: ['--route', 'tasks/123'],
           environment: const {},
         );

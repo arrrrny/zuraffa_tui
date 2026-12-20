@@ -59,7 +59,7 @@ extension TuiContextMetadata on ZfaContext {
 ///   await ZuraffaTui.run(
 ///     const HelloScreen(),
 ///     context: appContext,
-///     config: TuiConfig.load(args: args),
+///     config: TuiConfigAccess.load(args: args),
 ///   );
 /// }
 /// ```

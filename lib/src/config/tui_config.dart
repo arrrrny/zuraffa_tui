@@ -12,7 +12,7 @@
 ///
 /// ```dart
 /// void main(List<String> args) {
-///   final config = TuiConfig.load(args: args);
+///   final config = TuiConfigAccess.load(args: args);
 ///   if (config.helpRequested) print(config.renderHelp());
 /// }
 /// ```
@@ -21,10 +21,12 @@ library;
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:meta/meta.dart';
+import 'package:zorphy_annotation/zorphy_annotation.dart';
 
 import '../logging/tui_log.dart';
 import '../theme/theme.dart';
+
+part 'tui_config.zorphy.dart';
 
 /// A runtime knob a Zuraffa TUI can read from args, environment or file.
 enum TuiConfigKey {
@@ -87,14 +89,31 @@ class TuiConfigException implements Exception {
 
 /// Resolved TUI configuration: typed accessors over the merged
 /// args > env > file > defaults value set.
+@ZorphyValue()
 @immutable
-class TuiConfig {
-  const TuiConfig._(
-    this._values, {
+abstract class $TuiConfig {
+  const $TuiConfig({
+    required this.values,
     this.configFile,
     this.helpRequested = false,
   });
 
+  /// Every resolved value, keyed by flag name (including unknown keys read
+  /// from a file or args).
+  final Map<String, String> values;
+
+  /// Path of the config file that was read, if any.
+  final String? configFile;
+
+  /// Whether `--help` / `-h` was passed.
+  final bool helpRequested;
+}
+
+/// Behavior of [TuiConfig] the generator does not emit.
+///
+/// The archetype carries the resolved values; parsing, defaults and the typed
+/// accessors live here because the Zorphy generator emits data only.
+extension TuiConfigAccess on TuiConfig {
   /// Default log file: `<home>/.zuraffa_tui/logs/zuraffa_tui.log`.
   static String get defaultLogFilePath {
     final environment = Platform.environment;
@@ -105,20 +124,12 @@ class TuiConfig {
     return '$home/.zuraffa_tui/logs/zuraffa_tui.log';
   }
 
-  final Map<String, String> _values;
-
-  /// Path of the config file that was read, if any.
-  final String? configFile;
-
-  /// Whether `--help` / `-h` was passed.
-  final bool helpRequested;
-
   /// Resolves the configuration from [args], [environment] and an optional
   /// config file.
   ///
   /// [environment] defaults to [Platform.environment]; [fileValues] lets a
   /// caller supply already-parsed file contents instead of [configFile].
-  factory TuiConfig.load({
+  static TuiConfig load({
     List<String> args = const [],
     Map<String, String>? environment,
     String? configFile,
@@ -146,19 +157,15 @@ class TuiConfig {
     }
     merged.addAll(argValues);
 
-    return TuiConfig._(
-      Map.unmodifiable(merged),
+    return TuiConfig(
+      values: Map<String, String>.unmodifiable(merged),
       configFile: resolvedPath,
       helpRequested: helpRequested,
     );
   }
 
-  /// Every resolved value, keyed by flag name (including unknown keys read
-  /// from a file or args).
-  Map<String, String> get values => _values;
-
   /// Raw resolved value for [key], or `null` when no source set it.
-  String? raw(String key) => _values[key];
+  String? raw(String key) => values[key];
 
   /// Pool base URL the TUI talks to.
   String get poolUrl => _require(TuiConfigKey.poolUrl);
@@ -195,7 +202,7 @@ class TuiConfig {
   /// A bare `--route` with no value is a usage error: the args parser records
   /// it as the string `true`, which this getter rejects.
   String? get route {
-    final value = _values[TuiConfigKey.route.flag];
+    final value = values[TuiConfigKey.route.flag];
     if (value == null || value.isEmpty) return null;
     if (value == 'true') {
       throw const TuiConfigException('--route: missing value');
@@ -246,7 +253,7 @@ class TuiConfig {
     return buffer.toString().trimRight();
   }
 
-  String _require(TuiConfigKey key) => _values[key.flag]!;
+  String _require(TuiConfigKey key) => values[key.flag]!;
 
   static Map<TuiConfigKey, String> _defaults() => {
     TuiConfigKey.poolUrl: 'http://127.0.0.1:8888',
