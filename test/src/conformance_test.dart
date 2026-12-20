@@ -9,7 +9,7 @@ import 'package:zuraffa_core/runtime.dart';
 /// the same documented conformance test:
 ///
 /// 1. Each TUI uses the shared theme vocabulary (colors, emphasis, spacing,
-///    status semantics) from [ZuraffaTuiTheme.defaultTheme].
+///    status semantics) from [ZuraffaTuiThemeDefaults.defaultTheme].
 /// 2. Each TUI uses the canonical keyboard defaults from [KeyBindings.defaults]
 ///    (FR-006).
 /// 3. One configured override (plugin or app) takes precedence while
@@ -25,11 +25,11 @@ void main() {
     // they're two pairs of (theme, keyBindings) constructed the same way the
     // `zuraffa_tui_app` and `another_zuraffa_tui_app` packages would.
     final tuiA = (
-      theme: ZuraffaTuiTheme.defaultTheme(),
+      theme: ZuraffaTuiThemeDefaults.defaultTheme(),
       keys: KeyBindings.defaults(),
     );
     final tuiB = (
-      theme: ZuraffaTuiTheme.defaultTheme(),
+      theme: ZuraffaTuiThemeDefaults.defaultTheme(),
       keys: KeyBindings.defaults(),
     );
 

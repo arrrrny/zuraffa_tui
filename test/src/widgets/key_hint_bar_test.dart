@@ -9,7 +9,7 @@ import '../../helpers/tui_harness.dart';
 
 const _trueColor = TuiCapabilities(color: TuiColorDepth.trueColor);
 
-ZuraffaTuiTheme get _theme => ZuraffaTuiTheme.defaultTheme();
+ZuraffaTuiTheme get _theme => ZuraffaTuiThemeDefaults.defaultTheme();
 
 List<KeyHintEntry> get _manyHints => <KeyHintEntry>[
   for (var i = 1; i <= 12; i++) KeyHintEntry('k$i', 'command-$i'),

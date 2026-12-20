@@ -9,7 +9,7 @@ void main() {
         'NO_COLOR': '1',
         'TERM': 'xterm-256color',
       });
-      final theme = ZuraffaTuiTheme.defaultTheme().degrade(caps);
+      final theme = ZuraffaTuiThemeDefaults.defaultTheme().degrade(caps);
       final rendered = theme.primary.apply('title', caps);
 
       expect(rendered, isNot(contains('\x1b[38')));
@@ -20,7 +20,7 @@ void main() {
 
     test('semantic tokens collapse to bold/dim/reverse without color', () {
       final caps = TuiCapabilities.detect({'NO_COLOR': '1'});
-      final theme = ZuraffaTuiTheme.defaultTheme().degrade(caps);
+      final theme = ZuraffaTuiThemeDefaults.defaultTheme().degrade(caps);
 
       expect(theme.primary.fg, isEmpty);
       expect(theme.primary.bold, isTrue);
@@ -33,7 +33,7 @@ void main() {
 
     test('a colorful terminal keeps the color tokens', () {
       final caps = TuiCapabilities.detect({'TERM': 'xterm-256color'});
-      final theme = ZuraffaTuiTheme.defaultTheme().degrade(caps);
+      final theme = ZuraffaTuiThemeDefaults.defaultTheme().degrade(caps);
       expect(theme.primary.fg, isNotEmpty);
     });
 
@@ -43,31 +43,31 @@ void main() {
         'COLORTERM': 'truecolor',
       });
       expect(
-        const TuiColor('#ff0000', '#0000ff').toAnsi(caps),
+        const TuiColor(fg: '#ff0000', bg: '#0000ff').toAnsi(caps),
         contains('\x1b[38;2;255;0;0m'),
       );
       expect(
-        const TuiColor('#ff0000', '#0000ff').toAnsi(caps),
+        const TuiColor(fg: '#ff0000', bg: '#0000ff').toAnsi(caps),
         contains('\x1b[48;2;0;0;255m'),
       );
     });
 
     test('ansi256 emits a 256-color SGR', () {
       final caps = TuiCapabilities.detect({'TERM': 'xterm-256color'});
-      final ansi = const TuiColor('#ff0000', '').toAnsi(caps);
+      final ansi = const TuiColor(fg: '#ff0000', bg: '').toAnsi(caps);
       expect(ansi, contains('\x1b[38;5;'));
     });
 
     test('ansi16 emits a basic SGR', () {
       final caps = TuiCapabilities.detect({'TERM': 'xterm'});
-      final ansi = const TuiColor('#ff0000', '').toAnsi(caps);
+      final ansi = const TuiColor(fg: '#ff0000', bg: '').toAnsi(caps);
       expect(ansi, matches(RegExp(r'\x1b\[(9[0-7]|3[0-7])m')));
     });
 
     test('ansi256 gray indices stay inside the palette', () {
       final caps = TuiCapabilities.detect({'TERM': 'xterm-256color'});
       for (final hex in ['#f3f3f3', '#f5f5f5', '#f8f8f8', '#ffffff']) {
-        final ansi = TuiColor(hex, '').toAnsi(caps);
+        final ansi = TuiColor(fg: hex, bg: '').toAnsi(caps);
         final match = RegExp(r'\x1b\[38;5;(\d+)m').firstMatch(ansi);
         expect(match, isNotNull, reason: hex);
         final index = int.parse(match!.group(1)!);
@@ -76,9 +76,9 @@ void main() {
     });
 
     test('TuiColor keeps dim and reverse in equality', () {
-      const a = TuiColor('', '', dim: true);
-      const b = TuiColor('', '', dim: true);
-      const c = TuiColor('', '', reverse: true);
+      const a = TuiColor(fg: '', bg: '', dim: true);
+      const b = TuiColor(fg: '', bg: '', dim: true);
+      const c = TuiColor(fg: '', bg: '', reverse: true);
       expect(a, equals(b));
       expect(a.hashCode, b.hashCode);
       expect(a, isNot(equals(c)));

@@ -180,7 +180,7 @@ log-file = "C:\\\\temp\\\\app.log"
     test('resolves the default theme by name', () {
       final config = TuiConfig.load(environment: const {});
 
-      expect(config.resolveTheme(), ZuraffaTuiTheme.defaultTheme());
+      expect(config.resolveTheme(), ZuraffaTuiThemeDefaults.defaultTheme());
     });
 
     test('rejects an unknown theme name', () {
@@ -193,10 +193,7 @@ log-file = "C:\\\\temp\\\\app.log"
     });
 
     test('rejects a bare --route as a missing value', () {
-      final config = TuiConfig.load(
-        args: ['--route'],
-        environment: const {},
-      );
+      final config = TuiConfig.load(args: ['--route'], environment: const {});
 
       expect(() => config.route, throwsA(isA<TuiConfigException>()));
     });

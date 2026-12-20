@@ -5,7 +5,7 @@ void main() {
   group('ZuraffaTuiTheme (FR-005, SC-003)', () {
     test('A8 / U20: defaultTheme() returns a complete vocabulary — colors, '
         'emphasis, spacing, status semantics', () {
-      final theme = ZuraffaTuiTheme.defaultTheme();
+      final theme = ZuraffaTuiThemeDefaults.defaultTheme();
 
       // Primary / secondary / accent / background.
       expect(theme.primary, isA<TuiColor>());
@@ -41,16 +41,16 @@ void main() {
     });
 
     test('ZuraffaTuiTheme is immutable: same defaults are ==', () {
-      final a = ZuraffaTuiTheme.defaultTheme();
-      final b = ZuraffaTuiTheme.defaultTheme();
+      final a = ZuraffaTuiThemeDefaults.defaultTheme();
+      final b = ZuraffaTuiThemeDefaults.defaultTheme();
       expect(a, equals(b));
       expect(a.hashCode, b.hashCode);
     });
 
     test('Two themes with different primary colors are not equal', () {
-      final a = ZuraffaTuiTheme.defaultTheme();
+      final a = ZuraffaTuiThemeDefaults.defaultTheme();
       final b = ZuraffaTuiTheme(
-        primary: const TuiColor('#ffffff', '#000000'),
+        primary: const TuiColor(fg: '#ffffff', bg: '#000000'),
         secondary: a.secondary,
         accent: a.accent,
         background: a.background,

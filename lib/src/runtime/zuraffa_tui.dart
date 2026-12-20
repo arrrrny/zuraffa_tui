@@ -45,7 +45,7 @@ extension TuiContextMetadata on ZfaContext {
 ///   cancellation tree, so cancelling the context closes the TUI the same way
 ///   the v7 token did.
 /// * [theme] — the shared [ZuraffaTuiTheme] applied to every screen
-///   (FR-005). When `null`, defaults to [ZuraffaTuiTheme.defaultTheme].
+///   (FR-005). When `null`, defaults to [ZuraffaTuiThemeDefaults.defaultTheme].
 /// * [keys] — canonical [KeyBindings] with plugin / app override precedence
 ///   (FR-006). When `null`, defaults to [KeyBindings.defaults].
 /// * [config] — resolved [TuiConfig]. When given, its log level and log file
@@ -94,7 +94,9 @@ class ZuraffaTui {
     }
 
     final resolvedTheme =
-        theme ?? config?.resolveTheme() ?? ZuraffaTuiTheme.defaultTheme();
+        theme ??
+        config?.resolveTheme() ??
+        ZuraffaTuiThemeDefaults.defaultTheme();
     final resolvedKeys = keys ?? KeyBindings.defaults();
 
     // Install the file logger and publish both knobs on the context metadata:

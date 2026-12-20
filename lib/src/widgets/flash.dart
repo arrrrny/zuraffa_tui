@@ -284,9 +284,8 @@ class _FlashHostState extends nocterm.State<FlashHost>
     if (message == null) return const nocterm.SizedBox(height: 0);
 
     final capabilities = component.capabilities ?? TuiCapabilities.current;
-    final theme = (component.theme ?? ZuraffaTuiTheme.defaultTheme()).degrade(
-      capabilities,
-    );
+    final theme = (component.theme ?? ZuraffaTuiThemeDefaults.defaultTheme())
+        .degrade(capabilities);
     final glyphs = TuiGlyphs.forCapabilities(capabilities);
     final text = '${message.severity.glyph(glyphs)} ${message.message}';
 
@@ -324,6 +323,6 @@ nocterm.TextStyle _textStyle(TuiColor token) {
 
 /// A hex color as a nocterm color, or `null` when empty or invalid.
 nocterm.Color? _colorOf(String hex) {
-  final rgb = TuiColor.rgbOf(hex);
+  final rgb = TuiColorBehavior.rgbOf(hex);
   return rgb == null ? null : nocterm.Color(rgb);
 }

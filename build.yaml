@@ -1,0 +1,13 @@
+# ZFC-001 / issue #57: enable Zorphy's colocated `*.zorphy.dart` builder.
+# The builder (`zorphy:zorphy`) emits `build_to: source` outputs next to their
+# libraries (never an `_br_/` mirror tree). `source_gen|combining_builder` is
+# disabled so its auto-applied combiner cannot claim the same `.g.dart` files.
+targets:
+  $default:
+    builders:
+      zorphy:zorphy:
+        enabled: true
+        generate_for:
+          - lib/**
+      source_gen|combining_builder:
+        enabled: false

@@ -18,7 +18,7 @@ import '../theme/theme.dart';
 ///
 /// ```dart
 /// final module = TuiModule(
-///   theme: ZuraffaTuiTheme.defaultTheme(),
+///   theme: ZuraffaTuiThemeDefaults.defaultTheme(),
 ///   keys: KeyBindings.defaults(),
 /// );
 /// ```
@@ -33,7 +33,7 @@ class TuiModule extends ZfaModule {
     KeyBindings? keys,
     TtyGuard ttyGuard = const TtyGuard(),
     bool requireTty = true,
-  }) : _theme = theme ?? ZuraffaTuiTheme.defaultTheme(),
+  }) : _theme = theme ?? ZuraffaTuiThemeDefaults.defaultTheme(),
        _keys = keys ?? KeyBindings.defaults(),
        _ttyGuard = ttyGuard,
        _requireTty = requireTty;

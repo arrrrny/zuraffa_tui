@@ -215,7 +215,7 @@ class TuiConfig {
   /// Throws [TuiConfigException] for an unknown name.
   ZuraffaTuiTheme resolveTheme() {
     final name = themeName;
-    if (name == 'default') return ZuraffaTuiTheme.defaultTheme();
+    if (name == 'default') return ZuraffaTuiThemeDefaults.defaultTheme();
     throw TuiConfigException(
       '${TuiConfigKey.theme.flag}: unknown theme "$name" (known: default)',
     );

@@ -94,7 +94,7 @@ class StatusBar extends nocterm.StatelessComponent {
   /// The trailing slot (counts, connection state); it keeps the line's tail.
   final StatusItem? right;
 
-  /// The theme to paint with; defaults to [ZuraffaTuiTheme.defaultTheme].
+  /// The theme to paint with; defaults to [ZuraffaTuiThemeDefaults.defaultTheme].
   final ZuraffaTuiTheme? theme;
 
   /// The terminal capabilities to render for; detected when `null`.
@@ -106,7 +106,8 @@ class StatusBar extends nocterm.StatelessComponent {
   @override
   nocterm.Component build(nocterm.BuildContext context) {
     final caps = capabilities ?? TuiCapabilities.current;
-    final theme = (this.theme ?? ZuraffaTuiTheme.defaultTheme()).degrade(caps);
+    final theme = (this.theme ?? ZuraffaTuiThemeDefaults.defaultTheme())
+        .degrade(caps);
     return nocterm.LayoutBuilder(
       builder: (context, constraints) {
         final maxWidth = constraints.maxWidth;

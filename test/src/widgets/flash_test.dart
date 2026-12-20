@@ -230,7 +230,7 @@ void main() {
       addTearDown(harness.dispose);
       final controller = FlashController(timeout: const Duration(minutes: 1));
       addTearDown(controller.dispose);
-      final theme = ZuraffaTuiTheme.defaultTheme();
+      final theme = ZuraffaTuiThemeDefaults.defaultTheme();
 
       await harness.mount(
         FlashHost(
@@ -308,7 +308,7 @@ void main() {
       addTearDown(harness.dispose);
       final controller = FlashController(timeout: const Duration(minutes: 1));
       addTearDown(controller.dispose);
-      final theme = ZuraffaTuiTheme.defaultTheme();
+      final theme = ZuraffaTuiThemeDefaults.defaultTheme();
       final token = theme.status.error;
 
       await harness.mount(
