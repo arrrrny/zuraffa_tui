@@ -231,12 +231,9 @@ class HttpStreamSource<T> extends Stream<T> {
 
   late final StreamController<T> _controller = StreamController<T>(
     onListen: _start,
-    onCancel: _onCancel,
+    onCancel: dispose,
   );
 
-  // Cancelled in `_onCancel` through a local (the field is nulled first so a
-  // concurrent close cannot cancel it twice); the lint cannot follow that.
-  // ignore: cancel_subscriptions
   StreamSubscription<Object?>? _bodySubscription;
   HttpStreamResponse? _response;
   Timer? _retryTimer;
@@ -470,7 +467,14 @@ class HttpStreamSource<T> extends Stream<T> {
     unawaited(_statusChanges.close());
   }
 
-  Future<void> _onCancel() async {
+  /// Releases the source: cancels the live body subscription, stops the retry
+  /// and poll timers and closes the status channel.
+  ///
+  /// Runs as the stream controller's `onCancel` and is also callable directly;
+  /// the first call wins, later calls are no-ops. The body subscription is
+  /// cancelled directly on the field so the analyzer's `cancel_subscriptions`
+  /// check can see the cancellation.
+  Future<void> dispose() async {
     if (_cancelled) return;
     _cancelled = true;
     _retryTimer?.cancel();
@@ -481,9 +485,8 @@ class HttpStreamSource<T> extends Stream<T> {
     final pollDone = _pollDone;
     if (pollDone != null && !pollDone.isCompleted) pollDone.complete();
 
-    final subscription = _bodySubscription;
+    await _bodySubscription?.cancel();
     _bodySubscription = null;
-    await subscription?.cancel();
 
     final response = _response;
     _response = null;

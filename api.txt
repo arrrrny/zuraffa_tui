@@ -1,5 +1,5 @@
 environment:
-  sdk: ^3.13.0
+  sdk: ^3.14.0
 package:zuraffa_tui/zuraffa_tui.dart:
   clip (function: String Function(String, int))
   clipTail (function: String Function(String, int))
@@ -305,6 +305,7 @@ package:zuraffa_tui/zuraffa_tui.dart:
     statusChanges (getter: Stream<HttpStreamStatus>)
     transport (getter: HttpStreamTransport)
     uri (getter: Uri)
+    dispose (method: Future<void> Function())
     listen (method: StreamSubscription<T> Function(void Function(T)?, {bool? cancelOnError, void Function()? onDone, Function? onError}))
   HttpStreamStatus (enum):
     connecting (enum constant: HttpStreamStatus)
@@ -1306,9 +1307,9 @@ dart:io:
   ProcessSignal (referenced)
 dart:math:
   Random (referenced)
-package:nocterm/src/backend/terminal_backend.dart (^0.9.0):
+package:nocterm_plus/src/backend/terminal_backend.dart (^0.9.0):
   TerminalBackend (referenced)
-package:nocterm/src/components/basic.dart (^0.9.0):
+package:nocterm_plus/src/components/basic.dart (^0.9.0):
   Axis (referenced)
   Center (see above)
   Column (see above)
@@ -1322,46 +1323,46 @@ package:nocterm/src/components/basic.dart (^0.9.0):
   Text (see above)
   TextBaseline (referenced)
   VerticalDirection (referenced)
-package:nocterm/src/components/decorated_box.dart (^0.9.0):
+package:nocterm_plus/src/components/decorated_box.dart (^0.9.0):
   Container@2 (referenced)
-package:nocterm/src/components/divider.dart (^0.9.0):
+package:nocterm_plus/src/components/divider.dart (^0.9.0):
   Divider (see above)
   DividerStyle (referenced)
   RenderDivider (referenced)
-package:nocterm/src/components/focus_scope.dart (^0.9.0):
+package:nocterm_plus/src/components/focus_scope.dart (^0.9.0):
   FocusScope (see above)
-package:nocterm/src/components/focusable.dart (^0.9.0):
+package:nocterm_plus/src/components/focusable.dart (^0.9.0):
   Focusable (see above)
   FocusableElement (referenced)
-package:nocterm/src/components/list_view.dart (^0.9.0):
+package:nocterm_plus/src/components/list_view.dart (^0.9.0):
   ListView (see above)
-package:nocterm/src/components/progress_bar.dart (^0.9.0):
+package:nocterm_plus/src/components/progress_bar.dart (^0.9.0):
   ProgressBar (see above)
   ProgressBarBorderStyle (referenced)
   RenderProgressBar (referenced)
-package:nocterm/src/components/render_stack.dart (^0.9.0):
+package:nocterm_plus/src/components/render_stack.dart (^0.9.0):
   RenderStack (referenced)
   Stack (see above)
-package:nocterm/src/components/render_text.dart (^0.9.0):
+package:nocterm_plus/src/components/render_text.dart (^0.9.0):
   RenderText (referenced)
-package:nocterm/src/components/scroll_controller.dart (^0.9.0):
+package:nocterm_plus/src/components/scroll_controller.dart (^0.9.0):
   ChangeNotifier (referenced)
   ScrollController (referenced)
-package:nocterm/src/components/scrollbar.dart (^0.9.0):
+package:nocterm_plus/src/components/scrollbar.dart (^0.9.0):
   Scrollbar (see above)
-package:nocterm/src/components/spacer.dart (^0.9.0):
+package:nocterm_plus/src/components/spacer.dart (^0.9.0):
   Spacer (see above)
-package:nocterm/src/components/stack.dart (^0.9.0):
+package:nocterm_plus/src/components/stack.dart (^0.9.0):
   AlignmentGeometry (referenced)
   Clip (referenced)
   StackFit (referenced)
   TextDirection (referenced)
-package:nocterm/src/components/text_field.dart (^0.9.0):
+package:nocterm_plus/src/components/text_field.dart (^0.9.0):
   CursorStyle (referenced)
   InputDecoration (referenced)
   TextEditingController (referenced)
   TextField (see above)
-package:nocterm/src/framework/framework.dart (^0.9.0):
+package:nocterm_plus/src/framework/framework.dart (^0.9.0):
   BuildContext (referenced)
   Component (referenced)
   EdgeInsets (referenced)
@@ -1373,44 +1374,44 @@ package:nocterm/src/framework/framework.dart (^0.9.0):
   State (referenced)
   StatefulComponent (referenced)
   StatelessComponent (referenced)
-package:nocterm/src/keyboard/keyboard_event.dart (^0.9.0):
+package:nocterm_plus/src/keyboard/keyboard_event.dart (^0.9.0):
   KeyboardEvent (referenced)
-package:nocterm/src/keyboard/mouse_event.dart (^0.9.0):
+package:nocterm_plus/src/keyboard/mouse_event.dart (^0.9.0):
   MouseEvent (referenced)
-package:nocterm/src/navigation/navigator.dart (^0.9.0):
+package:nocterm_plus/src/navigation/navigator.dart (^0.9.0):
   Navigator (see above)
   NavigatorState (referenced)
-package:nocterm/src/navigation/navigator_observer.dart (^0.9.0):
+package:nocterm_plus/src/navigation/navigator_observer.dart (^0.9.0):
   NavigatorObserver (referenced)
-package:nocterm/src/navigation/overlay.dart (^0.9.0):
+package:nocterm_plus/src/navigation/overlay.dart (^0.9.0):
   OverlayEntry@2 (referenced)
-package:nocterm/src/navigation/pop_behavior.dart (^0.9.0):
+package:nocterm_plus/src/navigation/pop_behavior.dart (^0.9.0):
   PopBehavior (referenced)
-package:nocterm/src/navigation/route.dart (^0.9.0):
+package:nocterm_plus/src/navigation/route.dart (^0.9.0):
   Route (referenced)
-package:nocterm/src/navigation/route_settings.dart (^0.9.0):
+package:nocterm_plus/src/navigation/route_settings.dart (^0.9.0):
   RouteSettings (referenced)
-package:nocterm/src/size.dart (^0.9.0):
+package:nocterm_plus/src/size.dart (^0.9.0):
   Size (referenced)
-package:nocterm/src/style.dart (^0.9.0):
+package:nocterm_plus/src/style.dart (^0.9.0):
   Color (see above)
   FontStyle (see above)
   FontWeight (see above)
   TextDecoration (referenced)
   TextStyle (see above)
-package:nocterm/src/text/text_layout_engine.dart (^0.9.0):
+package:nocterm_plus/src/text/text_layout_engine.dart (^0.9.0):
   TextAlign (referenced)
   TextOverflow (referenced)
-package:zuraffa_core/src/durable/module/zfa_module.dart (^8.0.0-dev.45):
+package:zuraffa_core/src/durable/module/zfa_module.dart (^8.0.0-dev.51):
   ZfaBootstrapBuilder (referenced)
   ZfaModule (referenced)
-package:zuraffa_core/src/durable/store/zfa_type_registry.dart (^8.0.0-dev.45):
+package:zuraffa_core/src/durable/store/zfa_type_registry.dart (^8.0.0-dev.51):
   ZfaTypeRegistry (referenced)
-package:zuraffa_core/src/runtime/context/cancellation_token.dart (^8.0.0-dev.45):
+package:zuraffa_core/src/runtime/context/cancellation_token.dart (^8.0.0-dev.51):
   CancellationToken (referenced)
-package:zuraffa_core/src/runtime/context/zfa_context.dart (^8.0.0-dev.45):
+package:zuraffa_core/src/runtime/context/zfa_context.dart (^8.0.0-dev.51):
   ZfaContext (referenced)
-package:zuraffa_core/src/runtime/failure/app_failure.dart (^8.0.0-dev.45):
+package:zuraffa_core/src/runtime/failure/app_failure.dart (^8.0.0-dev.51):
   AppFailure (referenced)
-package:zuraffa_core/src/runtime/failure/result.dart (^8.0.0-dev.45):
+package:zuraffa_core/src/runtime/failure/result.dart (^8.0.0-dev.51):
   Result (referenced)
