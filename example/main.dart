@@ -19,7 +19,7 @@ import 'dart:async';
 import 'dart:io' show exitCode;
 import 'dart:math';
 
-import 'package:nocterm/nocterm.dart' as nocterm;
+import 'package:nocterm_plus/nocterm.dart' as nocterm;
 import 'package:zuraffa_tui/zuraffa_tui.dart';
 
 Future<void> main(List<String> args) async {
