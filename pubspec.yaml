@@ -21,7 +21,7 @@ dependencies:
   nocterm_plus: ^0.9.0
   # The v8 runtime kernel: Result/AppFailure, ZfaModule, ZfaContext.
   zorphy_annotation: ^3.9.6
-  zuraffa_core: ^8.0.0-dev.51
+  zuraffa_core: ^8.0.0-dev.58
 
 dev_dependencies:
   # The public API is a contract: `api.txt` is its committed golden.
