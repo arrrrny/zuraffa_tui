@@ -1,3 +1,8 @@
+## 8.0.0-dev.58 - 2026-12-21
+
+### Changed
+- Mono-version alignment to 8.0.0-dev.58: zuraffa_core floor ^8.0.0-dev.58; mutation toolchain floors (gate ^0.18.2, mutation_test ^2.0.2, ci ^1.5.2).
+
 ## 8.0.0-dev.47 - 2026-12-17
 
 8.0.0-dev.47: zorphy 3.9.6 line alignment
