@@ -76,7 +76,7 @@ Future<void> copyToClipboard(
   final sequence = osc52Sequence(text);
   try {
     await (write ?? _writeToStdout)(sequence);
-  } catch (error) {
+  } on Object catch (error) {
     throw TuiClipboardException(
       'Writing the OSC 52 clipboard sequence failed.',
       cause: error,

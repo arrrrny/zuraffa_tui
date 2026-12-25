@@ -285,7 +285,7 @@ class TuiCommand<T> {
   ) async {
     try {
       return Ok<T, AppFailure>(await _action(pass.token));
-    } catch (error, stackTrace) {
+    } on Object catch (error, stackTrace) {
       pass.capture.error = error;
       pass.capture.stackTrace = stackTrace;
       return Err<T, AppFailure>(AppFailure.from(error, stackTrace));
@@ -318,7 +318,7 @@ class TuiCommand<T> {
     try {
       final message = text();
       if (message != null) flash.show(FlashNotice(message, kind: kind));
-    } catch (_) {
+    } on Object catch (_) {
       // A throwing mapper only loses its flash.
     }
   }
