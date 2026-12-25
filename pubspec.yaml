@@ -20,21 +20,21 @@ dependencies:
   # `nocterm_plus` is the same code on equatable ^3 (MIT, see its README).
   nocterm_plus: ^0.9.0
   # The v8 runtime kernel: Result/AppFailure, ZfaModule, ZfaContext.
-  zorphy_annotation: ^3.11.3
+  zorphy_annotation: ^3.11.4
   zuraffa_core: ^8.0.0-dev.58
 
 dev_dependencies:
-  zuraffa_ci: ^1.5.7
+  zuraffa_ci: ^1.5.8
   # The public API is a contract: `api.txt` is its committed golden.
   api_summary: ^1.3.1
   build_runner: ^2.17.2
   fake_async: ^1.3.3
   lints: ^6.0.0
   # The 100% mutation merge gate (shared engine, same as zuraffa_core).
-  zuraffa_mutation_test: ^2.0.6
+  zuraffa_mutation_test: ^2.0.7
   test: ^1.34.0
-  zorphy: ^3.11.3
-  zuraffa_mutation_gate: ^0.18.7
+  zorphy: ^3.11.4
+  zuraffa_mutation_gate: ^0.19.0
 
 # Fleet dev policy: xml pinned to the latest release; sibling fleet
 # checkouts resolve not-yet-published constraints locally.
