@@ -275,7 +275,9 @@ class HttpStreamSource<T> extends Stream<T> {
 
   Map<String, String> _requestHeaders() => <String, String>{
     if (pollInterval == null) 'Accept': 'text/event-stream',
-    if (pollInterval == null && _lastEventId != null && _lastEventId!.isNotEmpty)
+    if (pollInterval == null &&
+        _lastEventId != null &&
+        _lastEventId!.isNotEmpty)
       'Last-Event-ID': _lastEventId!,
     // Caller headers are spread last so they override the defaults above.
     ...headers,
