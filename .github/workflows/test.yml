@@ -73,7 +73,7 @@ jobs:
       - name: dart pub get
         run: dart pub get
       - name: Mutation sweep
-        run: dart run mutation_test -f all -o mutation-out mutation-scope.xml
+        run: dart run zuraffa_mutation_test:mutation_test -f all -o mutation-out mutation-scope.xml
       - name: 100% mutation gate
         # Even a red sweep still writes its report: grade it, so a survivor is
         # named instead of hidden behind mutation_test's exit code.
