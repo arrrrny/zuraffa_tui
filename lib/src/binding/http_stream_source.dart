@@ -275,7 +275,9 @@ class HttpStreamSource<T> extends Stream<T> {
 
   Map<String, String> _requestHeaders() => <String, String>{
     if (pollInterval == null) 'Accept': 'text/event-stream',
-    if (pollInterval == null && _lastEventId != null && _lastEventId!.isNotEmpty)
+    if (pollInterval == null &&
+        _lastEventId != null &&
+        _lastEventId!.isNotEmpty)
       'Last-Event-ID': _lastEventId!,
     // Caller headers are spread last so they override the defaults above.
     ...headers,
@@ -321,7 +323,7 @@ class HttpStreamSource<T> extends Stream<T> {
       } else {
         _listenSse(response);
       }
-    } catch (error, stackTrace) {
+    } on Object catch (error, stackTrace) {
       if (_cancelled || _closed) return;
       await response?.close();
       _scheduleRetry(error, stackTrace);
@@ -365,7 +367,7 @@ class HttpStreamSource<T> extends Stream<T> {
       await done.future;
       // The poll delivered a complete body: this connection succeeded.
       _failures = 0;
-    } catch (error, stackTrace) {
+    } on Object catch (error, stackTrace) {
       if (_cancelled || _closed) return;
       await response.close();
       _response = null;
@@ -383,7 +385,7 @@ class HttpStreamSource<T> extends Stream<T> {
     try {
       final value = decode(utf8.decode(bytes, allowMalformed: true));
       if (!_cancelled && !_closed) _controller.add(value);
-    } catch (error, stackTrace) {
+    } on Object catch (error, stackTrace) {
       if (!_cancelled && !_closed) _controller.addError(error, stackTrace);
     }
 
@@ -425,7 +427,7 @@ class HttpStreamSource<T> extends Stream<T> {
     if (_cancelled || _closed) return;
     try {
       _controller.add(decode(payload));
-    } catch (error, stackTrace) {
+    } on Object catch (error, stackTrace) {
       // A bad payload is data-level noise: report it and keep the
       // connection open so later events still arrive.
       _controller.addError(error, stackTrace);

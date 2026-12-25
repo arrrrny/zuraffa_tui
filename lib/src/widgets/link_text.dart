@@ -91,7 +91,7 @@ class LinkText extends nocterm.StatelessComponent {
   Future<void> _open() async {
     try {
       await opener.open(url);
-    } catch (error, stackTrace) {
+    } on Object catch (error, stackTrace) {
       onError?.call(error, stackTrace);
     }
   }
@@ -99,7 +99,7 @@ class LinkText extends nocterm.StatelessComponent {
   Future<void> _copy() async {
     try {
       await copy(url);
-    } catch (error, stackTrace) {
+    } on Object catch (error, stackTrace) {
       onError?.call(error, stackTrace);
     }
   }

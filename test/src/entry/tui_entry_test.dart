@@ -22,7 +22,12 @@ class _TestScreen extends Screen {
 }
 
 class _FakeTerminal implements TuiTerminal {
-  _FakeTerminal({this.isTty = true, this.journal});
+  _FakeTerminal({
+    this.isTty = true,
+    this.journal,
+    this.flushError,
+    this.restoreError,
+  });
 
   @override
   bool isTty;
@@ -32,16 +37,23 @@ class _FakeTerminal implements TuiTerminal {
   int restoreCalls = 0;
   int shutdownRequests = 0;
 
+  /// When set, [flush]/[restore] throw it after recording the call, so the
+  /// finalize error paths (issue #59) run against a fake tty.
+  final Object? flushError;
+  final Object? restoreError;
+
   @override
   Future<void> flush() async {
     flushCalls++;
     journal?.add('flush');
+    if (flushError != null) throw flushError!;
   }
 
   @override
   Future<void> restore() async {
     restoreCalls++;
     journal?.add('restore');
+    if (restoreError != null) throw restoreError!;
   }
 
   @override
@@ -207,6 +219,31 @@ void main() {
       expect(code, TuiExitCode.failure);
       expect(terminal.restoreCalls, 1);
       expect(output.err.toString(), contains('sync boom'));
+    });
+
+    test(
+      'a failing final flush still restores the terminal and exits ok',
+      () async {
+        terminal = _FakeTerminal(flushError: StateError('flush boom'));
+        final code = await entry().run(const _TestScreen());
+        expect(code, TuiExitCode.ok);
+        expect(terminal.flushCalls, 1);
+        expect(
+          terminal.restoreCalls,
+          1,
+          reason: 'restore must still run after a flush failure',
+        );
+        expect(output.err.toString(), contains('final frame flush failed'));
+      },
+    );
+
+    test('a failing final restore still exits ok', () async {
+      terminal = _FakeTerminal(restoreError: StateError('restore boom'));
+      final code = await entry().run(const _TestScreen());
+      expect(code, TuiExitCode.ok);
+      expect(terminal.flushCalls, 1);
+      expect(terminal.restoreCalls, 1);
+      expect(output.err.toString(), contains('terminal restore failed'));
     });
 
     test('config wires context, theme and keys into the runner', () async {

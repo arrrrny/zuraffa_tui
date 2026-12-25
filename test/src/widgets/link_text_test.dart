@@ -18,6 +18,11 @@ class _FakeOpener implements UrlOpener {
   Future<void> open(String url) async => opened.add(url);
 }
 
+class _ThrowingOpener implements UrlOpener {
+  @override
+  Future<void> open(String url) async => throw StateError('no browser');
+}
+
 /// LinkText widget: OSC 8 rendering, open key, yank key (issue #21).
 void main() {
   late _FakeOpener opener;
@@ -157,6 +162,23 @@ void main() {
         expect(errors, [isA<TuiClipboardException>()]);
       },
     );
+
+    test('an opener error is surfaced through onError', () async {
+      final errors = <Object>[];
+      final tester = await pump(
+        LinkText(
+          url: 'https://example.com/x',
+          label: 'example',
+          focused: true,
+          opener: _ThrowingOpener(),
+          copy: (_) {},
+          onError: (error, _) => errors.add(error),
+        ),
+      );
+      await tester.sendKey(nocterm.LogicalKey.keyO);
+      await tester.pump();
+      expect(errors, hasLength(1));
+    });
 
     test('hyperlink is the OSC 8 string when supported', () {
       expect(link().hyperlink, startsWith('\x1b]8;;https://example.com/x'));

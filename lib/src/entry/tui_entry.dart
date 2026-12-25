@@ -330,7 +330,7 @@ class TuiEntry {
         );
       }
       return TuiExitCode.ok;
-    } catch (error, stackTrace) {
+    } on Object catch (error, stackTrace) {
       if (_shutdownRequested.isCompleted) {
         // The session was already being torn down: report the error, but the
         // signal's exit code (0) stands.
@@ -368,7 +368,7 @@ class TuiEntry {
     _report('${config.appName}: received $signal, shutting down');
     try {
       _terminal.requestShutdown();
-    } catch (error) {
+    } on Object catch (error) {
       _report(
         '${config.appName}: could not request the engine shutdown: '
         '$error',
@@ -386,12 +386,12 @@ class TuiEntry {
     } finally {
       try {
         await _terminal.flush().timeout(config.writeTimeout);
-      } catch (error) {
+      } on Object catch (error) {
         _report('${config.appName}: the final frame flush failed: $error');
       }
       try {
         await _terminal.restore().timeout(config.writeTimeout);
-      } catch (error) {
+      } on Object catch (error) {
         _report('${config.appName}: the terminal restore failed: $error');
       }
     }
@@ -410,7 +410,7 @@ class TuiEntry {
           'shutdown.',
         );
         return;
-      } catch (error) {
+      } on Object catch (error) {
         _report('${config.appName}: a pending write failed: $error');
       }
     }
@@ -503,7 +503,7 @@ class ProcessTuiTerminal implements TuiTerminal {
         '\x1b[?1000l\x1b[?1002l\x1b[?1003l\x1b[?1006l'
         '\x1b[?1049l',
       );
-    } catch (_) {
+    } on Object catch (_) {
       // A closed stdout has nothing to restore.
     }
     await flush();
@@ -513,7 +513,7 @@ class ProcessTuiTerminal implements TuiTerminal {
   void requestShutdown() {
     try {
       nocterm.shutdownApp();
-    } catch (_) {
+    } on Object catch (_) {
       // No engine is running: the entry's own finalize path owns the
       // restore, and the signal's exit code still returns 0.
     }
