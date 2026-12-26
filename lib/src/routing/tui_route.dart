@@ -27,10 +27,8 @@ class TuiRouteRequest {
     this.argument,
   }) : segments = List.unmodifiable(segments);
 
-  const TuiRouteRequest._({
-    required this.name,
-    required this.segments,
-  }) : argument = null;
+  const TuiRouteRequest._({required this.name, required this.segments})
+    : argument = null;
 
   /// The route name of the shell's default home screen.
   static const String home = 'home';

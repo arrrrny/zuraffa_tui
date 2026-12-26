@@ -191,39 +191,44 @@ void main() {
     // StreamSubscription.cancel() future never completes inside fakeAsync
     // (the SDK completes it through a root-zone microtask), and these tests
     // involve no timers, so awaiting the real futures is deterministic.
-    test('cancelling the subscription closes the underlying connection', () async {
-      final transport = _FakeTransport();
-      final body = StreamController<List<int>>();
-      var bodyCancelled = false;
-      var connectionClosed = false;
-      body.onCancel = () => bodyCancelled = true;
-      transport.enqueue(
-        () async =>
-            _response(body.stream, close: () async => connectionClosed = true),
-      );
+    test(
+      'cancelling the subscription closes the underlying connection',
+      () async {
+        final transport = _FakeTransport();
+        final body = StreamController<List<int>>();
+        var bodyCancelled = false;
+        var connectionClosed = false;
+        body.onCancel = () => bodyCancelled = true;
+        transport.enqueue(
+          () async => _response(
+            body.stream,
+            close: () async => connectionClosed = true,
+          ),
+        );
 
-      final source = HttpStreamSource<String>(
-        uri: Uri.parse('https://example.test/events'),
-        decode: (payload) => payload,
-        transport: transport,
-      );
+        final source = HttpStreamSource<String>(
+          uri: Uri.parse('https://example.test/events'),
+          decode: (payload) => payload,
+          transport: transport,
+        );
 
-      final subscription = source.listen((_) {});
-      await _drain();
-      expect(bodyCancelled, isFalse);
+        final subscription = source.listen((_) {});
+        await _drain();
+        expect(bodyCancelled, isFalse);
 
-      await subscription.cancel();
+        await subscription.cancel();
 
-      expect(bodyCancelled, isTrue);
-      expect(connectionClosed, isTrue);
-      expect(
-        transport.requestCount,
-        1,
-        reason: 'a cancelled source must not schedule a reconnect',
-      );
+        expect(bodyCancelled, isTrue);
+        expect(connectionClosed, isTrue);
+        expect(
+          transport.requestCount,
+          1,
+          reason: 'a cancelled source must not schedule a reconnect',
+        );
 
-      await body.close();
-    });
+        await body.close();
+      },
+    );
 
     test('cancelling while the connect is in flight cancels the response '
         'body', () async {
@@ -264,8 +269,10 @@ void main() {
         final body = StreamController<List<int>>();
         var connectionClosed = false;
         transport.enqueue(
-          () async =>
-              _response(body.stream, close: () async => connectionClosed = true),
+          () async => _response(
+            body.stream,
+            close: () async => connectionClosed = true,
+          ),
         );
 
         final source = HttpStreamSource<String>(
@@ -430,7 +437,10 @@ void main() {
 
         expect(transport.requestCount, 1);
         expect(source.status, HttpStreamStatus.failed);
-        expect(statuses, [HttpStreamStatus.connecting, HttpStreamStatus.failed]);
+        expect(statuses, [
+          HttpStreamStatus.connecting,
+          HttpStreamStatus.failed,
+        ]);
 
         subscription.cancel();
         async.flushMicrotasks();

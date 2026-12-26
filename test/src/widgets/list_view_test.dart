@@ -43,33 +43,30 @@ void main() {
       expect(text, contains('item-4'));
     });
 
-    test(
-      'A6 / U12: ListView supports keyboard selection (arrow keys + Enter)',
-      () async {
-        // Use nocterm's built-in ListView which has keyboard selection built in.
-        final items = List.generate(3, (i) => 'row-$i');
-        final tester = await nocterm.NoctermTester.create(
-          size: const nocterm.Size(30, 6),
-        );
-        addTearDown(tester.dispose);
+    test('A6 / U12: ListView supports keyboard selection (arrow keys + Enter)', () async {
+      // Use nocterm's built-in ListView which has keyboard selection built in.
+      final items = List.generate(3, (i) => 'row-$i');
+      final tester = await nocterm.NoctermTester.create(
+        size: const nocterm.Size(30, 6),
+      );
+      addTearDown(tester.dispose);
 
-        await tester.pumpComponent(_SelectableListScreen(items: items));
-        await tester.pump();
+      await tester.pumpComponent(_SelectableListScreen(items: items));
+      await tester.pump();
 
-        // Initially the first item is highlighted.
-        var text = tester.terminalState.getText();
-        expect(text, contains('row-0'));
-        expect(text, contains('row-1'));
-        expect(text, contains('row-2'));
+      // Initially the first item is highlighted.
+      var text = tester.terminalState.getText();
+      expect(text, contains('row-0'));
+      expect(text, contains('row-1'));
+      expect(text, contains('row-2'));
 
-        // Arrow down should move the selection.
-        await tester.sendArrowDown();
-        text = tester.terminalState.getText();
-        expect(text, contains('row-0'));
-        expect(text, contains('row-1'));
-        expect(text, contains('row-2'));
-      },
-    );
+      // Arrow down should move the selection.
+      await tester.sendArrowDown();
+      text = tester.terminalState.getText();
+      expect(text, contains('row-0'));
+      expect(text, contains('row-1'));
+      expect(text, contains('row-2'));
+    });
 
     test('U13: GridView lays out items in a grid', () async {
       final tester = await nocterm.NoctermTester.create(
