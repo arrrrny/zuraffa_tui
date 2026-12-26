@@ -17,8 +17,10 @@
   <files>
     <file>lib/src/terminal/hyperlink.dart</file>
     <file>lib/src/terminal/url_opener.dart</file>
+    <file>lib/src/widgets/log_viewer/log_api.dart</file>
+    <file>lib/src/widgets/log_viewer/log_state.dart</file>
   </files>
   <commands>
-    <command group="test" expected-return="0" working-directory="." timeout="120">dart test -j 2 test/src/terminal/hyperlink_test.dart test/src/terminal/url_opener_test.dart</command>
+    <command group="test" expected-return="0" working-directory="." timeout="300">dart test -j 2 test/src/terminal/hyperlink_test.dart test/src/terminal/url_opener_test.dart test/src/widgets/log_viewer_test.dart</command>
   </commands>
 </mutations>
