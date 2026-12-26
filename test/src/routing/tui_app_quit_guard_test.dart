@@ -86,7 +86,10 @@ void main() {
       );
       var exits = 0;
       var blocked = 0;
-      final config = TuiConfigAccess.load(args: const [], environment: const {});
+      final config = TuiConfigAccess.load(
+        args: const [],
+        environment: const {},
+      );
 
       await harness.mount(
         TuiApp.fromConfig(

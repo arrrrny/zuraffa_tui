@@ -46,28 +46,38 @@ void main() {
     test(
       'A6 / U12: ListView supports keyboard selection (arrow keys + Enter)',
       () async {
-        // Use nocterm's built-in ListView which has keyboard selection built in.
-        final items = List.generate(3, (i) => 'row-$i');
+        // Use nocterm's built-in ListView with keyboard scrolling enabled. The
+        // list must overflow the viewport so an arrow-key scroll is observable,
+        // and the test owns the controller so it can assert the offset moved.
+        final items = List.generate(10, (i) => 'row-$i');
         final tester = await nocterm.NoctermTester.create(
-          size: const nocterm.Size(30, 6),
+          size: const nocterm.Size(30, 3),
         );
         addTearDown(tester.dispose);
 
-        await tester.pumpComponent(_SelectableListScreen(items: items));
+        final controller = nocterm.ScrollController();
+        addTearDown(controller.dispose);
+
+        await tester.pumpComponent(
+          _SelectableListScreen(items: items, controller: controller),
+        );
         await tester.pump();
 
-        // Initially the first item is highlighted.
+        // The list overflows the 3-row viewport and starts scrolled to the top.
+        expect(controller.offset, 0);
         var text = tester.terminalState.getText();
         expect(text, contains('row-0'));
-        expect(text, contains('row-1'));
         expect(text, contains('row-2'));
 
-        // Arrow down should move the selection.
+        // Arrow down scrolls the viewport down by one row.
         await tester.sendArrowDown();
+        await tester.pump(); // flush the key event and re-render
+        expect(controller.offset, 1);
+
+        // The visible window shifted: the first row scrolled out, a new row in.
         text = tester.terminalState.getText();
-        expect(text, contains('row-0'));
         expect(text, contains('row-1'));
-        expect(text, contains('row-2'));
+        expect(text, isNot(contains('row-0')));
       },
     );
 
@@ -144,32 +154,20 @@ void main() {
 }
 
 class _SelectableListScreen extends nocterm.StatefulComponent {
-  const _SelectableListScreen({required this.items});
+  const _SelectableListScreen({required this.items, required this.controller});
   final List<String> items;
+  final nocterm.ScrollController controller;
   @override
   nocterm.State<_SelectableListScreen> createState() =>
       _SelectableListScreenState();
 }
 
 class _SelectableListScreenState extends nocterm.State<_SelectableListScreen> {
-  late final nocterm.ScrollController _controller;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = nocterm.ScrollController();
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
   @override
   nocterm.Component build(nocterm.BuildContext context) {
     return nocterm.ListView.builder(
-      controller: _controller,
+      controller: component.controller,
+      keyboardScrollable: true,
       itemCount: component.items.length,
       itemBuilder: (context, i) => nocterm.Text(component.items[i]),
     );

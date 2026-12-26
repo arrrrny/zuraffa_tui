@@ -45,14 +45,16 @@ void main() {
       );
     });
 
-    test('the public constructor copies segments into an unmodifiable list',
-        () {
-      final segments = ['tasks', '1'];
-      final request = TuiRouteRequest(name: 'tasks', segments: segments);
+    test(
+      'the public constructor copies segments into an unmodifiable list',
+      () {
+        final segments = ['tasks', '1'];
+        final request = TuiRouteRequest(name: 'tasks', segments: segments);
 
-      segments.add('2');
-      expect(request.segments, ['tasks', '1']);
-      expect(() => request.segments.add('3'), throwsUnsupportedError);
-    });
+        segments.add('2');
+        expect(request.segments, ['tasks', '1']);
+        expect(() => request.segments.add('3'), throwsUnsupportedError);
+      },
+    );
   });
 }

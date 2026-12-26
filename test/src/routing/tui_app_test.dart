@@ -286,39 +286,41 @@ void main() {
       expect(harness.lastFrameText, contains('stateful-screen'));
     });
 
-    test('route-scoped overlays hide under a pushed route and return on pop',
-        () async {
-      final harness = TuiHarness(size: const nocterm.Size(40, 8));
-      addTearDown(harness.dispose);
-      final key = nocterm.GlobalKey<TuiAppState>();
+    test(
+      'route-scoped overlays hide under a pushed route and return on pop',
+      () async {
+        final harness = TuiHarness(size: const nocterm.Size(40, 8));
+        addTearDown(harness.dispose);
+        final key = nocterm.GlobalKey<TuiAppState>();
 
-      await harness.mount(TuiApp(key: key, routes: _routes()));
-      await harness.pumpAndSettle();
-      final app = key.currentState!;
+        await harness.mount(TuiApp(key: key, routes: _routes()));
+        await harness.pumpAndSettle();
+        final app = key.currentState!;
 
-      app.push('tasks');
-      await harness.pumpAndSettle();
-      app.showOverlay(
-        (context) => nocterm.Positioned(
-          left: 0,
-          top: 3,
-          child: nocterm.Text('route-overlay'),
-        ),
-        scope: TuiOverlayScope.route,
-      );
-      await harness.pumpAndSettle();
-      expect(harness.lastFrameText, contains('route-overlay'));
+        app.push('tasks');
+        await harness.pumpAndSettle();
+        app.showOverlay(
+          (context) => nocterm.Positioned(
+            left: 0,
+            top: 3,
+            child: nocterm.Text('route-overlay'),
+          ),
+          scope: TuiOverlayScope.route,
+        );
+        await harness.pumpAndSettle();
+        expect(harness.lastFrameText, contains('route-overlay'));
 
-      app.push('detail');
-      await harness.pumpAndSettle();
-      expect(harness.lastFrameText, contains('detail-screen'));
-      expect(harness.lastFrameText, isNot(contains('route-overlay')));
+        app.push('detail');
+        await harness.pumpAndSettle();
+        expect(harness.lastFrameText, contains('detail-screen'));
+        expect(harness.lastFrameText, isNot(contains('route-overlay')));
 
-      app.pop();
-      await harness.pumpAndSettle();
-      expect(harness.lastFrameText, contains('tasks-screen'));
-      expect(harness.lastFrameText, contains('route-overlay'));
-    });
+        app.pop();
+        await harness.pumpAndSettle();
+        expect(harness.lastFrameText, contains('tasks-screen'));
+        expect(harness.lastFrameText, contains('route-overlay'));
+      },
+    );
 
     test('replace removes the replaced route overlays for good', () async {
       final harness = TuiHarness(size: const nocterm.Size(40, 8));
@@ -353,39 +355,41 @@ void main() {
       expect(harness.lastFrameText, isNot(contains('route-overlay')));
     });
 
-    test('hideOverlay drops a route-scoped entry so it never returns',
-        () async {
-      final harness = TuiHarness(size: const nocterm.Size(40, 8));
-      addTearDown(harness.dispose);
-      final key = nocterm.GlobalKey<TuiAppState>();
+    test(
+      'hideOverlay drops a route-scoped entry so it never returns',
+      () async {
+        final harness = TuiHarness(size: const nocterm.Size(40, 8));
+        addTearDown(harness.dispose);
+        final key = nocterm.GlobalKey<TuiAppState>();
 
-      await harness.mount(TuiApp(key: key, routes: _routes()));
-      await harness.pumpAndSettle();
-      final app = key.currentState!;
+        await harness.mount(TuiApp(key: key, routes: _routes()));
+        await harness.pumpAndSettle();
+        final app = key.currentState!;
 
-      app.push('tasks');
-      await harness.pumpAndSettle();
-      final entry = app.showOverlay(
-        (context) => nocterm.Positioned(
-          left: 0,
-          top: 3,
-          child: nocterm.Text('route-overlay'),
-        ),
-        scope: TuiOverlayScope.route,
-      );
-      await harness.pumpAndSettle();
-      expect(harness.lastFrameText, contains('route-overlay'));
+        app.push('tasks');
+        await harness.pumpAndSettle();
+        final entry = app.showOverlay(
+          (context) => nocterm.Positioned(
+            left: 0,
+            top: 3,
+            child: nocterm.Text('route-overlay'),
+          ),
+          scope: TuiOverlayScope.route,
+        );
+        await harness.pumpAndSettle();
+        expect(harness.lastFrameText, contains('route-overlay'));
 
-      app.hideOverlay(entry);
-      await harness.pumpAndSettle();
-      expect(harness.lastFrameText, isNot(contains('route-overlay')));
+        app.hideOverlay(entry);
+        await harness.pumpAndSettle();
+        expect(harness.lastFrameText, isNot(contains('route-overlay')));
 
-      app.push('detail');
-      await harness.pumpAndSettle();
-      app.pop();
-      await harness.pumpAndSettle();
-      expect(harness.lastFrameText, isNot(contains('route-overlay')));
-    });
+        app.push('detail');
+        await harness.pumpAndSettle();
+        app.pop();
+        await harness.pumpAndSettle();
+        expect(harness.lastFrameText, isNot(contains('route-overlay')));
+      },
+    );
 
     test('updateSession rebuilds screens on a mutated state', () async {
       final harness = TuiHarness(size: const nocterm.Size(40, 8));

@@ -128,8 +128,7 @@ extension KeyBindingsBehavior on KeyBindings {
   }
 
   /// Whether [key] triggers [action].
-  bool matches(String key, KeyAction action) =>
-      keysFor(action).contains(key);
+  bool matches(String key, KeyAction action) => keysFor(action).contains(key);
 
   /// Merge defaults, plugin overrides, and app overrides (FR-006 precedence).
   ///
@@ -147,7 +146,8 @@ extension KeyBindingsBehavior on KeyBindings {
     Map<KeyAction, Set<String>> appOverrides = const {},
   }) {
     final merged = <KeyAction, Set<String>>{
-      for (final binding in (defaults ?? KeyBindingsBehavior.defaults()).bindings)
+      for (final binding
+          in (defaults ?? KeyBindingsBehavior.defaults()).bindings)
         binding.action: binding.keys,
     };
 
