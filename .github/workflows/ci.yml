@@ -1,4 +1,4 @@
-name: test
+name: ci
 
 on:
   push:
@@ -16,12 +16,20 @@ permissions:
   contents: read
 
 jobs:
-  test:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
+  # Standardized Dart gate — analyze (--fatal-infos, format, manifest-check
+  # kernel) and test (-j 2) — from arrrrny/zuraffa_ci v1.5.7, pinned to a full
+  # commit SHA. The caller's zuraffa_ci (dev_dependency ^1.5.8) supplies the
+  # engine for `dart run zuraffa_ci:zci manifest-check`.
+  standard:
+    uses: arrrrny/zuraffa_ci/.github/workflows/reusable-dart.yml@b104cb46db9ba942a1c5b1728276f7532f0b2d0f
+    with:
+      manifest-profile: kernel
+      test-concurrency: 2
+
+  # Repo-specific gates the reusable workflow does not carry: the zfa proof
+  # chain and the api.txt golden, plus the coverage floor (ubuntu).
+  repo-gates:
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
@@ -30,10 +38,11 @@ jobs:
       - name: dart pub get
         run: dart pub get
       - name: install the v8 gate tools
-        # Exact pins: the gate must not change under a caret bump.
+        # Exact pins: the gate must not change under a caret bump. zfa needs
+        # zuraffa_codegen; the coverage floor runs on the repo's zuraffa_ci
+        # (dev_dependency ^1.5.8) via `dart run`, not a stale global.
         run: |
           dart pub global activate zuraffa_codegen 8.0.0-dev.51
-          dart pub global activate zuraffa_ci 1.4.0
           if [ -n "${GITHUB_PATH:-}" ]; then echo "$HOME/.pub-cache/bin" >> "$GITHUB_PATH"; fi
       - name: zfa proof check
         run: zfa proof check
@@ -45,23 +54,13 @@ jobs:
         if: github.event_name == 'pull_request'
         continue-on-error: true
         run: zfa tdd verify --branch --base "origin/${{ github.base_ref }}"
-      - name: dart analyze
-        run: dart analyze --fatal-infos
       - name: api.txt golden is current
         run: dart run api_summary --check
-      - name: dart test
-        # The fleet-wide concurrency cap: this package is developed on hosts
-        # that also run the forklift pool (arrrrny/forklift#176).
-        run: dart test -j 2
       - name: coverage floor
-        # The floor lives in coverage-floor.txt, next to the code it grades.
-        if: matrix.os == 'ubuntu-latest'
-        run: zci coverage --floor-file coverage-floor.txt --test-concurrency 2
+        run: dart run zuraffa_ci:zci coverage --floor-file coverage-floor.txt --test-concurrency 2
 
-  # 100% mutation gate over `mutation-scope.xml`, on the shared
-  # `zuraffa_mutation_gate` engine. The scope grows one verified file at a
-  # time; shard it (see zuraffa_core's ci.yaml) once a single sweep no longer
-  # fits one runner's budget.
+  # 100% mutation gate over mutation-scope.xml, on the shared
+  # zuraffa_mutation_gate engine. Unchanged from the former test.yml.
   mutation:
     runs-on: ubuntu-latest
     timeout-minutes: 120

@@ -101,11 +101,10 @@ class TuiRouteOutcome {
 ///
 /// Must run synchronously: the shell's synchronous navigation methods read
 /// the outcome right after dispatching.
-typedef TuiRouteApply =
-    Result<TuiRouteOutcome, AppFailure> Function(
-      TuiRouteIntent intent,
-      ZfaContext context,
-    );
+typedef TuiRouteApply = Result<TuiRouteOutcome, AppFailure> Function(
+  TuiRouteIntent intent,
+  ZfaContext context,
+);
 
 /// Runs every navigation intent through a typed middleware onion.
 ///
@@ -141,13 +140,12 @@ class TuiRoutePipeline {
   ZfaContext get context => _context;
 
   /// Dispatches one intent through the onion.
-  Future<Result<TuiRouteOutcome, AppFailure>> dispatch(
-    TuiRouteIntent intent,
-  ) => _pipeline.run(
-    intent,
-    _context,
-    handler: (intent, context) async => _apply(intent, context),
-  );
+  Future<Result<TuiRouteOutcome, AppFailure>> dispatch(TuiRouteIntent intent) =>
+      _pipeline.run(
+        intent,
+        _context,
+        handler: (intent, context) async => _apply(intent, context),
+      );
 }
 
 /// The cooperative-cancellation checkpoint as a router middleware layer.

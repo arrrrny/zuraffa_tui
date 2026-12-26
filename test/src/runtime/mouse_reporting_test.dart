@@ -123,18 +123,21 @@ void main() {
       );
     });
 
-    test('forRuntime wraps the supplied backend, which receives the writes', () {
-      final inner = _RecordingBackend();
-      final gated = MouseReportingBackend.forRuntime(
-        mouseEnabled: false,
-        stdio: inner,
-        shellModeProbe: () => false,
-      )!;
+    test(
+      'forRuntime wraps the supplied backend, which receives the writes',
+      () {
+        final inner = _RecordingBackend();
+        final gated = MouseReportingBackend.forRuntime(
+          mouseEnabled: false,
+          stdio: inner,
+          shellModeProbe: () => false,
+        )!;
 
-      gated.writeRaw('frame');
-      gated.writeRaw(MouseReporting.enable);
+        gated.writeRaw('frame');
+        gated.writeRaw(MouseReporting.enable);
 
-      expect(inner.writes.join(), 'frame');
-    });
+        expect(inner.writes.join(), 'frame');
+      },
+    );
   });
 }
