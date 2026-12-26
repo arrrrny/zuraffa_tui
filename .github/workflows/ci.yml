@@ -1,0 +1,80 @@
+name: ci
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# Least privilege: the gate only reads the repository. No job needs a write
+# scope, so none is granted (a workflow without a top-level block inherits the
+# repository default, which may be read/write).
+permissions:
+  contents: read
+
+jobs:
+  # Standardized Dart gate — analyze (--fatal-infos, format, manifest-check
+  # kernel) and test (-j 2) — from arrrrny/zuraffa_ci v1.5.7, pinned to a full
+  # commit SHA. The caller's zuraffa_ci (dev_dependency ^1.5.8) supplies the
+  # engine for `dart run zuraffa_ci:zci manifest-check`.
+  standard:
+    uses: arrrrny/zuraffa_ci/.github/workflows/reusable-dart.yml@b104cb46db9ba942a1c5b1728276f7532f0b2d0f
+    with:
+      manifest-profile: kernel
+      test-concurrency: 2
+
+  # Repo-specific gates the reusable workflow does not carry: the zfa proof
+  # chain and the api.txt golden, plus the coverage floor (ubuntu).
+  repo-gates:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
+        with:
+          sdk: stable
+      - name: dart pub get
+        run: dart pub get
+      - name: install the v8 gate tools
+        # Exact pins: the gate must not change under a caret bump. zfa needs
+        # zuraffa_codegen; the coverage floor runs on the repo's zuraffa_ci
+        # (dev_dependency ^1.5.8) via `dart run`, not a stale global.
+        run: |
+          dart pub global activate zuraffa_codegen 8.0.0-dev.51
+          if [ -n "${GITHUB_PATH:-}" ]; then echo "$HOME/.pub-cache/bin" >> "$GITHUB_PATH"; fi
+      - name: zfa proof check
+        run: zfa proof check
+      - name: zfa tdd verify --branch
+        # Advisory report: the tool pairs lib/x.dart with test/x_test.dart and
+        # does not know this repo's test/src/ mirror, so a file whose tests
+        # exist is still reported NO_TEST. The PR body carries the matching
+        # test-after waiver until the pairing is fixed upstream (issue #57).
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        run: zfa tdd verify --branch --base "origin/${{ github.base_ref }}"
+      - name: api.txt golden is current
+        run: dart run api_summary --check
+      - name: coverage floor
+        run: dart run zuraffa_ci:zci coverage --floor-file coverage-floor.txt --test-concurrency 2
+
+  # 100% mutation gate over mutation-scope.xml, on the shared
+  # zuraffa_mutation_gate engine. Unchanged from the former test.yml.
+  mutation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
+        with:
+          sdk: stable
+      - name: dart pub get
+        run: dart pub get
+      - name: Mutation sweep
+        run: dart run zuraffa_mutation_test:mutation_test -f all -o mutation-out mutation-scope.xml
+      - name: 100% mutation gate
+        # Even a red sweep still writes its report: grade it, so a survivor is
+        # named instead of hidden behind mutation_test's exit code.
+        if: always()
+        run: bash scripts/mutation_gate.sh --report mutation-out/mutation-test.xunit.xml --require-report
