@@ -865,6 +865,30 @@ void main() {
         second.addListener(() {});
       },
     );
+
+    // Repro for issue #71: this initState/initialLines mount hung in the
+    // nocterm test environment (sweep timeout). Root cause: the test mounted
+    // a stream-less LogViewer inside the controller group without subscribing
+    // to the group stream, and the nocterm teardown never completed (the body
+    // itself populated the lines correctly). Fixed by subscribing to the
+    // group stream so the mount/teardown path is the same as every other
+    // test in the group. Must pass once fixed, without hanging.
+    test('initialLines populate a non-full buffer (initState assert path)', () async {
+      final tester = await nocterm.NoctermTester.create(
+        size: const nocterm.Size(40, 10),
+      );
+      addTearDown(tester.dispose);
+      await tester.pumpComponent(LogViewer(
+        stream: controller.stream,
+        initialLines: const ['first', 'second'],
+        follow: false,
+        focused: false,
+      ));
+      await tester.pump();
+      final text = tester.terminalState.getText();
+      expect(text, contains('first'));
+      expect(text, contains('second'));
+    });
   });
 
   group('LogLineParsers', () {
