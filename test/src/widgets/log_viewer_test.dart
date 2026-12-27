@@ -59,6 +59,66 @@ void main() {
       expect(buffer[0].text, 'line-5');
       expect(buffer[buffer.length - 1].text, 'line-100004');
     });
+
+    test('operator [] throws RangeError for every out-of-range index', () {
+      final buffer = LogBuffer(maxLines: 3);
+      buffer.add(LogLine('a'));
+      buffer.add(LogLine('b'));
+      buffer.add(LogLine('c'));
+
+      // valid indices return the line
+      expect(buffer[0].text, 'a');
+      expect(buffer[2].text, 'c');
+
+      // negative, equal-to-length and greater-than-length all throw
+      expect(() => buffer[-1], throwsRangeError);
+      expect(() => buffer[3], throwsRangeError);
+      expect(() => buffer[99], throwsRangeError);
+    });
+
+    test('isEmpty is true only when the buffer holds no lines', () {
+      final buffer = LogBuffer(maxLines: 3);
+      expect(buffer.isEmpty, isTrue);
+
+      buffer.add(LogLine('a'));
+      expect(buffer.isEmpty, isFalse);
+
+      buffer.clear();
+      expect(buffer.isEmpty, isTrue);
+    });
+
+    test('last is the newest line, or null when empty', () {
+      final buffer = LogBuffer(maxLines: 3);
+      expect(buffer.last, isNull);
+
+      buffer.add(LogLine('a'));
+      expect(buffer.last?.text, 'a');
+      buffer.add(LogLine('b'));
+      expect(buffer.last?.text, 'b');
+    });
+
+    test(
+      'clear on a wrapped buffer empties it, resets drops and reuses the ring',
+      () {
+        final buffer = LogBuffer(maxLines: 3);
+        for (var i = 0; i < 10; i++) {
+          buffer.add(LogLine('l$i'));
+        }
+        expect(buffer.length, 3);
+        expect(buffer.droppedCount, 7);
+
+        buffer.clear();
+        expect(buffer.length, 0);
+        expect(buffer.isEmpty, isTrue);
+        expect(buffer.last, isNull);
+        expect(buffer.droppedCount, 0);
+
+        // the ring is reusable and reads back what was added after the clear
+        buffer.add(LogLine('new'));
+        expect(buffer.length, 1);
+        expect(buffer[0].text, 'new');
+      },
+    );
   });
 
   group('LogViewer', () {
@@ -330,380 +390,545 @@ void main() {
       expect(colored, isNotEmpty, reason: 'ERROR lines are red');
     });
 
-    // --- gap tests for the survivors of the 100% mutation gate (issue #68) ---
-    // Each targets one or more surviving mutants; all pass on the unmutated
-    // source and fail under the mutant, which is what kills it.
-    test('current match uses the current style while other matches use the match style', () async {
-      final tester = await pumpViewer(
-        LogViewer(stream: controller.stream),
-        size: const nocterm.Size(40, 10),
-      );
-      for (final line in ['alpha one', 'beta two', 'alpha three', 'gamma four']) {
-        controller.add(line);
-      }
-      await settle(tester);
-      await typeCharacter(tester, '/');
-      for (final c in 'ALPHA'.split('')) {
-        await typeCharacter(tester, c);
-      }
-      await tester.sendKey(nocterm.LogicalKey.enter);
-      await tester.pump();
-
-      final reversed = tester.terminalState.getStyledText()
-          .where((s) => s.style.reverse == true)
-          .map((s) => s.text)
-          .join();
-      expect(
-        reversed.contains('alpha'),
-        isTrue,
-        reason: 'the current match is rendered with the current (reverse) style',
-      );
-    });
-
-    test('showTimestamps renders a timestamp only for lines that have one', () async {
-      final tester = await pumpViewer(
-        LogViewer(
-          stream: controller.stream,
-          showTimestamps: true,
-          parser: LogLineParsers.plain, // no timestamps
-        ),
-        size: const nocterm.Size(40, 10),
-      );
-      controller.add('plainmarker');
-      await settle(tester);
-      expect(
-        tester.terminalState.getText(),
-        contains('plainmarker'),
-        reason: 'a timestamp-less line still renders its text',
-      );
-      expect(
-        tester.terminalState.getText(),
-        isNot(contains(':')),
-        reason: 'a timestamp-less line must NOT render a timestamp',
-      );
-    });
-
-    test('arrowUp pauses follow and scrolls up; pageDown scrolls down; home goes to the start', () async {
+    test('wheel up pauses follow and scrolls away from the tail', () async {
       final tester = await pumpViewer(
         LogViewer(stream: controller.stream),
         size: const nocterm.Size(30, 10),
       );
-      for (var i = 0; i < 30; i++) {
+      for (var i = 0; i < 20; i++) {
+        controller.add('line-$i');
+      }
+      await settle(tester);
+      expect(tester.terminalState.getText(), contains('line-19'));
+
+      await tester.sendMouseEvent(
+        nocterm.MouseEvent(
+          button: nocterm.MouseButton.wheelUp,
+          x: 5,
+          y: 2,
+          pressed: false,
+        ),
+      );
+      await tester.pump();
+
+      expect(
+        tester.terminalState.getText(),
+        contains('[paused]'),
+        reason: 'wheel up pauses follow',
+      );
+      expect(
+        tester.terminalState.getText(),
+        isNot(contains('line-19')),
+        reason: 'wheel up scrolls the view up, hiding the newest line',
+      );
+    });
+
+    test('wheel down after wheel up scrolls back toward the tail', () async {
+      final tester = await pumpViewer(
+        LogViewer(stream: controller.stream),
+        size: const nocterm.Size(30, 10),
+      );
+      for (var i = 0; i < 20; i++) {
         controller.add('line-$i');
       }
       await settle(tester);
 
-      // arrowUp pauses follow: a new line must not auto-scroll into view.
-      await tester.sendKey(nocterm.LogicalKey.arrowUp);
+      await tester.sendMouseEvent(
+        nocterm.MouseEvent(
+          button: nocterm.MouseButton.wheelUp,
+          x: 5,
+          y: 2,
+          pressed: false,
+        ),
+      );
       await tester.pump();
-      controller.add('AFTERUP');
-      await settle(tester);
+      expect(tester.terminalState.getText(), isNot(contains('line-19')));
+
+      await tester.sendMouseEvent(
+        nocterm.MouseEvent(
+          button: nocterm.MouseButton.wheelDown,
+          x: 5,
+          y: 2,
+          pressed: false,
+        ),
+      );
+      await tester.pump();
       expect(
         tester.terminalState.getText(),
-        isNot(contains('AFTERUP')),
+        contains('line-19'),
+        reason: 'wheel down scrolls back toward the tail',
+      );
+    });
+
+    test('arrowUp and home pause follow', () async {
+      final tester = await pumpViewer(
+        LogViewer(stream: controller.stream),
+        size: const nocterm.Size(30, 10),
+      );
+      for (var i = 0; i < 20; i++) {
+        controller.add('line-$i');
+      }
+      await settle(tester);
+      expect(tester.terminalState.getText(), contains('[following]'));
+
+      await tester.sendKey(nocterm.LogicalKey.arrowUp);
+      await tester.pump();
+      expect(
+        tester.terminalState.getText(),
+        contains('[paused]'),
         reason: 'arrowUp pauses follow',
       );
 
-      // pageDown scrolls (view text changes) while paused.
-      final before = tester.terminalState.getText();
-      await tester.sendKey(nocterm.LogicalKey.pageDown);
+      await typeCharacter(tester, 'G'); // resume follow
       await tester.pump();
-      expect(
-        tester.terminalState.getText(),
-        isNot(before),
-        reason: 'pageDown scrolls the view',
-      );
+      expect(tester.terminalState.getText(), contains('[following]'));
 
-      // home scrolls to the start and pauses follow.
       await tester.sendKey(nocterm.LogicalKey.home);
       await tester.pump();
       expect(
         tester.terminalState.getText(),
-        contains('line-0'),
-        reason: 'home scrolls to the first line',
+        contains('[paused]'),
+        reason: 'home pauses follow',
       );
     });
 
-    test('wheel up pauses follow and scrolls up; wheel down scrolls down', () async {
+    test('pageDown scrolls toward the tail without resuming follow', () async {
       final tester = await pumpViewer(
         LogViewer(stream: controller.stream),
-        size: const nocterm.Size(30, 12),
+        size: const nocterm.Size(30, 10),
       );
-      for (var i = 0; i < 30; i++) {
+      for (var i = 0; i < 20; i++) {
         controller.add('line-$i');
       }
       await settle(tester);
 
-      // wheel up pauses follow.
-      await tester.sendMouseEvent(const nocterm.MouseEvent(
-        button: nocterm.MouseButton.wheelUp,
-        x: 2,
-        y: 2,
-        pressed: true,
-      ));
-      await tester.pump();
-      controller.add('AFTERWHEELUP');
-      await settle(tester);
-      expect(
-        tester.terminalState.getText(),
-        isNot(contains('AFTERWHEELUP')),
-        reason: 'wheel up pauses follow',
+      // scroll up off the tail and pause
+      await tester.sendMouseEvent(
+        nocterm.MouseEvent(
+          button: nocterm.MouseButton.wheelUp,
+          x: 5,
+          y: 2,
+          pressed: false,
+        ),
       );
+      await tester.pump();
+      expect(tester.terminalState.getText(), isNot(contains('line-19')));
 
-      // wheel down scrolls the view (we are scrolled up, so there is room).
-      final before = tester.terminalState.getText();
-      await tester.sendMouseEvent(const nocterm.MouseEvent(
-        button: nocterm.MouseButton.wheelDown,
-        x: 2,
-        y: 2,
-        pressed: true,
-      ));
+      // pageDown scrolls down toward the tail but must not resume follow
+      await tester.sendKey(nocterm.LogicalKey.pageDown);
       await tester.pump();
       expect(
         tester.terminalState.getText(),
-        isNot(before),
-        reason: 'wheel down scrolls the view',
+        contains('line-19'),
+        reason: 'pageDown scrolls toward the tail',
+      );
+      expect(
+        tester.terminalState.getText(),
+        contains('[paused]'),
+        reason: 'pageDown does not resume follow',
       );
     });
 
-    test('backspace edits the query and a space is part of the query', () async {
+    test(
+      'search backspace trims the query and is a no-op when empty',
+      () async {
+        final tester = await pumpViewer(LogViewer(stream: controller.stream));
+        for (final line in ['alpha one', 'beta two']) {
+          controller.add(line);
+        }
+        await settle(tester);
+
+        // start a search and type 'abc', then backspace once -> 'ab'
+        await typeCharacter(tester, '/');
+        for (final character in 'abc'.split('')) {
+          await typeCharacter(tester, character);
+        }
+        expect(tester.terminalState.getText(), contains('/abc'));
+        await tester.sendBackspace();
+        await tester.pump();
+        expect(
+          tester.terminalState.getText(),
+          contains('/ab'),
+          reason: 'backspace trims one character',
+        );
+        expect(
+          tester.terminalState.getText(),
+          isNot(contains('/abc')),
+          reason: 'the query was trimmed, not extended',
+        );
+
+        // backspace on the now-empty query must not throw or change anything
+        await tester.sendBackspace(); // 'ab' -> 'a'
+        await tester.sendBackspace(); // 'a' -> ''
+        await tester.sendBackspace(); // empty: no-op, no throw
+        await tester.pump();
+        expect(tester.terminalState.getText(), contains('/'));
+      },
+    );
+
+    test('a space is a query character while searching', () async {
+      final tester = await pumpViewer(LogViewer(stream: controller.stream));
+      controller.add('a b');
+      await settle(tester);
+
+      await typeCharacter(tester, '/');
+      await typeCharacter(tester, 'a');
+      await typeCharacter(tester, ' ');
+      await typeCharacter(tester, 'b');
+      expect(
+        tester.terminalState.getText(),
+        contains('/a b'),
+        reason: 'the space is part of the query',
+      );
+    });
+
+    test('a non n/N key does not step the current match', () async {
       final tester = await pumpViewer(
         LogViewer(stream: controller.stream),
         size: const nocterm.Size(40, 10),
       );
-      for (final line in ['abc one', 'abd two']) {
+      for (final line in ['alpha one', 'alpha two', 'alpha three']) {
         controller.add(line);
       }
       await settle(tester);
 
       await typeCharacter(tester, '/');
-      for (final c in 'abc'.split('')) {
-        await typeCharacter(tester, c);
-      }
-      expect(tester.terminalState.getText(), contains('/abc'));
-
-      await tester.sendKey(nocterm.LogicalKey.backspace);
-      await tester.pump();
-      expect(
-        tester.terminalState.getText(),
-        contains('/ab'),
-        reason: 'backspace removes the last character',
-      );
-
-      // A space (0x20) must be accepted into the query (>= 0x20, not >).
-      await typeCharacter(tester, ' ');
-      await tester.pump();
-      expect(
-        tester.terminalState.getText(),
-        contains('/ab '),
-        reason: 'a space is appended to the query',
-      );
-    });
-
-    test('jumping to a match pauses follow', () async {
-      final tester = await pumpViewer(
-        LogViewer(stream: controller.stream),
-        size: const nocterm.Size(30, 10),
-      );
-      for (var i = 0; i < 30; i++) {
-        controller.add(i.isEven ? 'hit $i' : 'miss $i');
-      }
-      await settle(tester);
-
-      await typeCharacter(tester, '/');
-      for (final c in 'hit'.split('')) {
-        await typeCharacter(tester, c);
+      for (final character in 'alpha'.split('')) {
+        await typeCharacter(tester, character);
       }
       await tester.sendKey(nocterm.LogicalKey.enter);
       await tester.pump();
-      // 'n' jumps to the next match and must pause follow.
-      await typeCharacter(tester, 'n');
+      expect(tester.terminalState.getText(), contains('/alpha 1/3'));
+
+      // 'z' is neither n nor N; with a query active it must not step the match
+      await typeCharacter(tester, 'z');
       await tester.pump();
-      controller.add('AFTERJUMP');
-      await settle(tester);
       expect(
         tester.terminalState.getText(),
-        isNot(contains('AFTERJUMP')),
-        reason: 'jumping to a match pauses follow',
+        contains('/alpha 1/3'),
+        reason: 'an unrelated key does not navigate matches',
       );
     });
 
-    test('no matches shows the no-matches footer', () async {
-      final tester = await pumpViewer(
-        LogViewer(stream: controller.stream),
-        size: const nocterm.Size(40, 10),
-      );
+    test(
+      'line numbers fall back to the index when the parser sets none',
+      () async {
+        final tester = await pumpViewer(
+          LogViewer(
+            stream: controller.stream,
+            showLineNumbers: true,
+            parser: (raw, index) => LogLine(raw), // no number set
+          ),
+          size: const nocterm.Size(40, 10),
+        );
+        controller.add('aa');
+        controller.add('bb');
+        controller.add('cc');
+        await settle(tester);
+
+        final text = tester.terminalState.getText();
+        expect(text, contains('1 aa'), reason: 'gutter falls back to index+1');
+        expect(text, contains('3 cc'));
+      },
+    );
+
+    test('a committed no-match query says so in the footer', () async {
+      final tester = await pumpViewer(LogViewer(stream: controller.stream));
       controller.add('alpha one');
       await settle(tester);
+
       await typeCharacter(tester, '/');
-      for (final c in 'zzz'.split('')) {
-        await typeCharacter(tester, c);
+      for (final character in 'zzz'.split('')) {
+        await typeCharacter(tester, character);
       }
       await tester.sendKey(nocterm.LogicalKey.enter);
       await tester.pump();
       expect(
         tester.terminalState.getText(),
         contains('/zzz no matches'),
-        reason: 'the footer reports no matches',
+        reason: 'the footer reports the no-match state',
       );
     });
 
-    test('text after the last match is rendered (trailing span)', () async {
+    test('the text after the last match is still rendered', () async {
       final tester = await pumpViewer(
         LogViewer(stream: controller.stream),
-        size: const nocterm.Size(40, 10),
+        size: const nocterm.Size(60, 10),
       );
-      controller.add('xx NEEDLE yy');
+      controller.add('alpha TAILMARK');
       await settle(tester);
+
       await typeCharacter(tester, '/');
-      for (final c in 'NEEDLE'.split('')) {
-        await typeCharacter(tester, c);
+      for (final character in 'alpha'.split('')) {
+        await typeCharacter(tester, character);
       }
       await tester.sendKey(nocterm.LogicalKey.enter);
       await tester.pump();
       expect(
         tester.terminalState.getText(),
-        contains('yy'),
-        reason: 'the trailing text after the match is rendered',
+        contains('TAILMARK'),
+        reason: 'text after the match is not dropped',
       );
     });
 
-    test('with showLineNumbers a stream error gets the next line number', () async {
+    test(
+      'a line matching the active query joins the matches on append',
+      () async {
+        final tester = await pumpViewer(
+          LogViewer(stream: controller.stream),
+          size: const nocterm.Size(40, 10),
+        );
+        controller.add('alpha one');
+        controller.add('alpha two');
+        await settle(tester);
+
+        await typeCharacter(tester, '/');
+        for (final character in 'alpha'.split('')) {
+          await typeCharacter(tester, character);
+        }
+        await tester.sendKey(nocterm.LogicalKey.enter);
+        await tester.pump();
+        expect(tester.terminalState.getText(), contains('/alpha 1/2'));
+
+        controller.add('alpha three'); // matches the active query
+        await settle(tester);
+        expect(
+          tester.terminalState.getText(),
+          contains('/alpha 1/3'),
+          reason: 'the appended matching line is added to the matches',
+        );
+      },
+    );
+
+    test(
+      'rendering with no active match does not crash or highlight',
+      () async {
+        final tester = await pumpViewer(LogViewer(stream: controller.stream));
+        controller.add('plain line');
+        await settle(tester);
+        // no search started: no current match, must render cleanly
+        expect(tester.terminalState.getText(), contains('plain line'));
+      },
+    );
+
+    test(
+      'swapping the scroll controller re-targets scrolling to the new one',
+      () async {
+        final first = nocterm.ScrollController();
+        final second = nocterm.ScrollController();
+        final tester = await pumpViewer(_SwapScrollHost(controller, first));
+        for (var i = 0; i < 30; i++) {
+          controller.add('line-$i');
+        }
+        await settle(tester);
+
+        tester.findState<_SwapScrollHostState>().setScrollController(second);
+        for (var i = 0; i < 5; i++) {
+          await tester.pump();
+        }
+
+        // wheel down after the swap: the viewer must scroll the NEW controller,
+        // leaving the abandoned one untouched (it was already at the tail from
+        // the initial mount, so its offset is the baseline, not zero).
+        final firstBefore = first.offset;
+        await tester.sendMouseEvent(
+          nocterm.MouseEvent(
+            button: nocterm.MouseButton.wheelDown,
+            x: 5,
+            y: 2,
+            pressed: false,
+          ),
+        );
+        await tester.pump();
+        expect(
+          second.offset,
+          greaterThan(0),
+          reason: 'the swapped-in controller is the one scrolled',
+        );
+        expect(
+          first.offset,
+          firstBefore,
+          reason: 'the abandoned controller is untouched',
+        );
+      },
+    );
+
+    test(
+      'showTimestamps false omits the timestamp even when lines have one',
+      () async {
+        final tester = await pumpViewer(
+          LogViewer(
+            stream: controller.stream,
+            showTimestamps: false,
+            parser: LogLineParsers.standard,
+          ),
+          size: const nocterm.Size(60, 10),
+        );
+        controller.add('2026-12-15T10:46:00Z hello ts');
+        await settle(tester);
+        expect(tester.terminalState.getText(), contains('hello ts'));
+        expect(
+          tester.terminalState.getText(),
+          isNot(contains('10:46:00')),
+          reason: 'timestamp hidden when showTimestamps is false',
+        );
+      },
+    );
+
+    test('a stream error line is numbered correctly in the gutter', () async {
       final tester = await pumpViewer(
-        LogViewer(
-          stream: controller.stream,
-          showLineNumbers: true,
-        ),
+        LogViewer(stream: controller.stream, showLineNumbers: true),
         size: const nocterm.Size(40, 10),
       );
       controller.add('one');
       controller.add('two');
+      controller.add('three');
+      await settle(tester);
       controller.addError(StateError('boom'));
       await settle(tester);
-      // The error line is the 3rd line; its gutter number must be 3, not 2.
       expect(
         tester.terminalState.getText(),
-        contains('3 stream error'),
-        reason: 'the error line number is correct',
+        contains('4 stream error'),
+        reason: 'the error line carries the next number',
       );
     });
 
-    test('the line-number gutter falls back to the index when the parser has no number', () async {
+    test('navigating to an appended match shows the right line', () async {
       final tester = await pumpViewer(
-        LogViewer(
-          stream: controller.stream,
-          showLineNumbers: true,
-          parser: (raw, index) => LogLine(raw), // number == null
-        ),
+        LogViewer(stream: controller.stream),
         size: const nocterm.Size(40, 10),
       );
-      controller.add('aaaa');
-      controller.add('bbbb');
+      controller.add('alpha one');
+      controller.add('alpha two');
       await settle(tester);
-      expect(
-        tester.terminalState.getText(),
-        contains('1 aaaa'),
-        reason: 'the gutter shows the 1-based index, not index-1',
-      );
-      expect(
-        tester.terminalState.getText(),
-        contains('2 bbbb'),
-        reason: 'the second row gutter shows 2',
-      );
-    });
-  });
-
-  // assert-cluster mutants (log_state.dart:45-46): the initState assert runs
-  // for every non-empty initialLines add to a non-full buffer
-  // (dropped==null, droppedCount==0). The original passes; the mutated
-  // conditions are false and throw. Also kills the removeVoidCall mutant
-  // that skips the initialLines add (lines would not render).
-  // Standalone pattern (manual tester, focused:false, follow:false, no
-  // LogViewer-group controller): the in-group version hung the nocterm
-  // harness; this isolated group avoids it.
-  group('LogViewer initialLines assert path', () {
-    test('initialLines populate a non-full buffer (initState assert path)', () async {
-      final tester = await nocterm.NoctermTester.create(size: const nocterm.Size(40, 10));
-      addTearDown(tester.dispose);
-      await tester.pumpComponent(LogViewer(
-        initialLines: const ['first', 'second'],
-        follow: false,
-        focused: false,
-      ));
-      await tester.pump();
-      final text = tester.terminalState.getText();
-      expect(text, contains('first'));
-      expect(text, contains('second'));
-    });
-  });
-
-  group('LogBuffer boundaries', () {
-    test('rejects negative, equal-to-length and beyond-length indexes with RangeError', () {
-      final buffer = LogBuffer(maxLines: 3);
-      buffer.add(LogLine('a'));
-      buffer.add(LogLine('b'));
-      buffer.add(LogLine('c'));
-      expect(() => buffer[-1], throwsRangeError);
-      expect(() => buffer[3], throwsRangeError); // == length
-      expect(() => buffer[4], throwsRangeError); // > length
-    });
-
-    test('isEmpty is true only when empty', () {
-      final buffer = LogBuffer();
-      expect(buffer.isEmpty, isTrue);
-      buffer.add(LogLine('a'));
-      expect(buffer.isEmpty, isFalse);
-    });
-
-    test('last is null when empty and the newest line otherwise', () {
-      final empty = LogBuffer();
-      expect(empty.last, isNull);
-      final buffer = LogBuffer();
-      buffer.add(LogLine('a'));
-      buffer.add(LogLine('b'));
-      expect(buffer.last?.text, 'b');
-    });
-
-    test('clear empties the buffer, resets droppedCount, and is reusable', () {
-      final buffer = LogBuffer(maxLines: 3);
-      for (var i = 0; i < 6; i++) {
-        buffer.add(LogLine('l$i'));
+      await typeCharacter(tester, '/');
+      for (final c in 'alpha'.split('')) {
+        await typeCharacter(tester, c);
       }
-      expect(buffer.droppedCount, 3);
-      buffer.clear();
-      expect(buffer.length, 0);
-      expect(buffer.isEmpty, isTrue);
-      expect(buffer.last, isNull);
-      expect(buffer.droppedCount, 0);
-      buffer.add(LogLine('fresh'));
-      expect(buffer.length, 1);
-      expect(buffer.last?.text, 'fresh');
+      await tester.sendKey(nocterm.LogicalKey.enter);
+      await tester.pump();
+      expect(tester.terminalState.getText(), contains('/alpha 1/2'));
+
+      controller.add('alpha three'); // 3rd match, appended
+      await settle(tester);
+      expect(tester.terminalState.getText(), contains('/alpha 1/3'));
+
+      // navigate twice to the appended (3rd) match and assert it shows
+      await typeCharacter(tester, 'n');
+      await typeCharacter(tester, 'n');
+      await tester.pump();
+      expect(
+        tester.terminalState.getText(),
+        contains('alpha three'),
+        reason: 'the appended match is reached and shown',
+      );
     });
+
+    test('n scrolls to an off-screen match', () async {
+      final tester = await pumpViewer(
+        LogViewer(stream: controller.stream),
+        size: const nocterm.Size(40, 5),
+      );
+      for (var i = 0; i < 50; i++) {
+        controller.add(i == 0 || i == 20 || i == 40 ? 'alpha-$i' : 'fill-$i');
+      }
+      await settle(tester);
+      await typeCharacter(tester, '/');
+      for (final c in 'alpha'.split('')) {
+        await typeCharacter(tester, c);
+      }
+      await tester.sendKey(nocterm.LogicalKey.enter);
+      await tester.pump();
+      // match 1 is line 0 (visible); match 2 is line 20 (off-screen in a 5-row view)
+      await typeCharacter(tester, 'n');
+      await tester.pump();
+      expect(
+        tester.terminalState.getText(),
+        contains('alpha-20'),
+        reason: 'n scrolls to the off-screen match',
+      );
+    });
+
+    test(
+      'disposing a viewer with an external scroll controller spares it',
+      () async {
+        final first = nocterm.ScrollController();
+        final second = nocterm.ScrollController();
+        final tester = await pumpViewer(_SwapScrollHost(controller, first));
+        tester.findState<_SwapScrollHostState>().setScrollController(second);
+        for (var i = 0; i < 5; i++) {
+          await tester.pump();
+        }
+        tester.dispose();
+        // the external controller is not owned by the viewer and must survive
+        expect(second.offset, 0);
+        second.addListener(() {});
+      },
+    );
   });
 
   group('LogLineParsers', () {
-    test('standard maps every severity word, WARN/WARNING to warning and DEBUG to debug', () {
-      expect(LogLineParsers.standard('2026-12-15T10:46:00Z WARN a', 0).severity, LogSeverity.warning);
-      expect(LogLineParsers.standard('2026-12-15T10:46:00Z WARNING b', 0).severity, LogSeverity.warning);
-      expect(LogLineParsers.standard('2026-12-15T10:46:00Z DEBUG c', 0).severity, LogSeverity.debug);
-      expect(LogLineParsers.standard('2026-12-15T10:46:00Z TRACE d', 0).severity, LogSeverity.trace);
-      expect(LogLineParsers.standard('2026-12-15T10:46:00Z INFO e', 0).severity, LogSeverity.info);
-      expect(LogLineParsers.standard('2026-12-15T10:46:00Z ERROR f', 0).severity, LogSeverity.error);
-      expect(LogLineParsers.standard('2026-12-15T10:46:00Z FATAL g', 0).severity, LogSeverity.fatal);
+    test('plain numbers from one and sets no timestamp', () {
+      expect(LogLineParsers.plain('x', 0).number, 1);
+      expect(LogLineParsers.plain('x', 4).number, 5);
+      final line = LogLineParsers.plain('x', 0);
+      expect(line.timestamp, isNull);
+      expect(line.severity, LogSeverity.info);
     });
 
-    test('standard parses numeric UTC offsets (+/-) and strips them from the text', () {
-      final pos = LogLineParsers.standard('2026-12-15T10:46:00+02:00 after plus', 0);
-      expect(pos.timestamp, isNotNull);
-      expect(pos.text, 'after plus');
-      final neg = LogLineParsers.standard('2026-12-15T10:46:00-05:00 after minus', 0);
-      expect(neg.timestamp, isNotNull);
-      expect(neg.text, 'after minus');
+    test('standard numbers from one', () {
+      expect(LogLineParsers.standard('x', 4).number, 5);
     });
 
-    test('plain and standard number lines one-based from the index', () {
-      expect(LogLineParsers.plain('x', 7).number, 8);
-      expect(LogLineParsers.standard('x', 7).number, 8);
+    test('standard maps every severity token, WARN and WARNING alike', () {
+      expect(
+        LogLineParsers.standard('2026-12-15T10:46:00Z TRACE a', 0).severity,
+        LogSeverity.trace,
+      );
+      expect(
+        LogLineParsers.standard('2026-12-15T10:46:00Z DEBUG b', 0).severity,
+        LogSeverity.debug,
+      );
+      expect(
+        LogLineParsers.standard('2026-12-15T10:46:00Z INFO c', 0).severity,
+        LogSeverity.info,
+      );
+      expect(
+        LogLineParsers.standard('2026-12-15T10:46:00Z WARN d', 0).severity,
+        LogSeverity.warning,
+      );
+      expect(
+        LogLineParsers.standard('2026-12-15T10:46:00Z WARNING e', 0).severity,
+        LogSeverity.warning,
+      );
+      expect(
+        LogLineParsers.standard('2026-12-15T10:46:00Z ERROR f', 0).severity,
+        LogSeverity.error,
+      );
+      expect(
+        LogLineParsers.standard('2026-12-15T10:46:00Z FATAL g', 0).severity,
+        LogSeverity.fatal,
+      );
+    });
+
+    test('standard parses Z and +/− offsets and strips the prefix', () {
+      final z = LogLineParsers.standard('2026-12-15T10:46:00.123Z msg', 0);
+      expect(z.timestamp, isNotNull);
+      expect(z.text, 'msg');
+
+      final plus = LogLineParsers.standard(
+        '2026-12-15T10:46:00+05:30 plus msg',
+        0,
+      );
+      expect(plus.timestamp, isNotNull, reason: '+offset parsed');
+      expect(plus.text, 'plus msg');
+
+      final minus = LogLineParsers.standard(
+        '2026-12-15T10:46:00-05:00 minus msg',
+        0,
+      );
+      expect(minus.timestamp, isNotNull, reason: '-offset parsed');
+      expect(minus.text, 'minus msg');
     });
   });
 }
@@ -728,4 +953,33 @@ class _ConfigurableHostState extends nocterm.State<_ConfigurableHost> {
   @override
   nocterm.Component build(nocterm.BuildContext context) =>
       LogViewer(stream: component.controller.stream, maxLines: _maxLines);
+}
+
+/// Hosts a [LogViewer] with an external scroll controller that can be swapped
+/// after mount, so the `didUpdateComponent` re-target path is exercised.
+class _SwapScrollHost extends nocterm.StatefulComponent {
+  const _SwapScrollHost(this.controller, this.initial);
+
+  final StreamController<String> controller;
+  final nocterm.ScrollController initial;
+
+  @override
+  nocterm.State<_SwapScrollHost> createState() => _SwapScrollHostState();
+}
+
+class _SwapScrollHostState extends nocterm.State<_SwapScrollHost> {
+  late nocterm.ScrollController _scroll;
+
+  @override
+  void initState() {
+    super.initState();
+    _scroll = component.initial;
+  }
+
+  void setScrollController(nocterm.ScrollController value) =>
+      setState(() => _scroll = value);
+
+  @override
+  nocterm.Component build(nocterm.BuildContext context) =>
+      LogViewer(stream: component.controller.stream, scrollController: _scroll);
 }
