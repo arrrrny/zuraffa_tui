@@ -196,7 +196,7 @@ class _LogViewerState extends nocterm.State<LogViewer> {
   void _stepMatch(int delta) {
     if (_matches.isEmpty) return;
     setState(() {
-      _matchIndex = (_matchIndex + delta + _matches.length) % _matches.length;
+      _matchIndex = (_matchIndex + delta) % _matches.length;
     });
     _scrollToLine(_matches[_matchIndex]);
   }

@@ -20,7 +20,17 @@
     <file>lib/src/widgets/log_viewer/log_api.dart</file>
     <file>lib/src/widgets/log_viewer/log_state.dart</file>
   </files>
+  <exclude>
+    <!-- log_state.dart:314 `final isCurrent = identical(line, current);`
+         The argument-swap mutant (`identical(current, line)`) is provably
+         equivalent: `identical` is a symmetric relation (a === b iff b === a),
+         so swapping the arguments is a behavioral no-op that no test can kill.
+         Excluded with this written equivalence proof (issue #71 remediation;
+         the issue sanctions an exclusion with proof for provably equivalent
+         mutants rather than lowering the 100% floor). -->
+    <lines begin="314" end="314"/>
+  </exclude>
   <commands>
-    <command group="test" expected-return="0" working-directory="." timeout="300">dart test -j 2 test/src/terminal/hyperlink_test.dart test/src/terminal/url_opener_test.dart test/src/widgets/log_viewer_test.dart</command>
+    <command group="test" expected-return="0" working-directory="." timeout="300">dart test -j 2 --timeout 10s test/src/terminal/hyperlink_test.dart test/src/terminal/url_opener_test.dart test/src/widgets/log_viewer_test.dart</command>
   </commands>
 </mutations>

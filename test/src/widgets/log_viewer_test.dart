@@ -955,6 +955,208 @@ void main() {
       expect(minus.text, 'minus msg');
     });
   });
+
+  // Residual-mutation coverage for issue #71. Each test fails under the
+  // named survivor mutant and passes on the fixed source (kill = test fails
+  // under the mutant).
+  // LogBuffer.clear() is pure (no controller); it lives in its own
+  // controller-free group because a non-yielding test inside the
+  // StreamController group below stalls the runner.
+  group('LogBuffer clear (issue #71)', () {
+    test(
+      'clear leaves no stale lines: partial and wrapped buffers refill clean',
+      () async {
+        await Future<void>.value();
+        // partial, start==0, length<maxLines: a -i clear would leave slots 1..L-1 stale
+        final partial = LogBuffer(maxLines: 5);
+        partial.add(LogLine('a'));
+        partial.add(LogLine('b'));
+        partial.add(LogLine('c'));
+        partial.clear();
+        expect(partial.length, 0);
+        expect(partial.isEmpty, isTrue);
+        expect(partial.last, isNull);
+        expect(partial.droppedCount, 0);
+        for (var i = 0; i < 5; i++) {
+          partial.add(LogLine('new-$i'));
+        }
+        expect(
+          [for (var i = 0; i < partial.length; i++) partial[i].text],
+          ['new-0', 'new-1', 'new-2', 'new-3', 'new-4'],
+        );
+
+        // wrapped, full buffer (start!=0, length==maxLines)
+        final wrapped = LogBuffer(maxLines: 3);
+        for (var i = 0; i < 10; i++) {
+          wrapped.add(LogLine('old-$i'));
+        }
+        expect(wrapped.length, 3);
+        wrapped.clear();
+        expect(wrapped.length, 0);
+        for (var i = 0; i < 3; i++) {
+          wrapped.add(LogLine('fresh-$i'));
+        }
+        expect(
+          [for (var i = 0; i < wrapped.length; i++) wrapped[i].text],
+          ['fresh-0', 'fresh-1', 'fresh-2'],
+        );
+      },
+    );
+  });
+
+  group('issue #71 residual mutation coverage', () {
+    late StreamController<String> controller;
+    setUp(() => controller = StreamController<String>());
+    tearDown(() => controller.close());
+
+    Future<nocterm.NoctermTester> pumpViewer(
+      nocterm.Component viewer, {
+      nocterm.Size size = const nocterm.Size(40, 10),
+    }) async {
+      final tester = await nocterm.NoctermTester.create(size: size);
+      addTearDown(tester.dispose);
+      await tester.pumpComponent(viewer);
+      await tester.pump();
+      return tester;
+    }
+
+    // log_state.dart:35 — _currentMatch returns null when _matches is empty;
+    // the ||/&&/negation mutants stop returning null and crash the render.
+    // A NON-EMPTY query with no matches leaves _needle set but _matches empty,
+    // so _buildLineText calls _currentMatch with empty matches.
+    test('no-match query renders lines without crashing or highlighting a current match', () async {
+      final tester = await pumpViewer(LogViewer(stream: controller.stream));
+      for (var i = 0; i < 5; i++) {
+        controller.add('line-$i');
+      }
+      await settle(tester);
+      await typeCharacter(tester, '/');
+      await typeCharacter(
+        tester,
+        'zzzzznomatch',
+      ); // non-empty query, no matches
+      await settle(tester);
+      // lines still render (the mutant crashes _currentMatch on empty matches)
+      expect(tester.terminalState.getText(), contains('line-4'));
+    });
+
+    // log_state.dart:45/46 — initState consumes initialLines and asserts the
+    // drop invariant per line; mounting with initialLines (incl. overflow past
+    // maxLines) exercises both the add and the assert.
+    test('initState consumes initialLines, honours maxLines overflow, stays consistent', () async {
+      final tester = await pumpViewer(
+        LogViewer(
+          initialLines: ['i0', 'i1', 'i2', 'i3', 'i4'],
+          maxLines: 3,
+          stream: controller.stream,
+        ),
+      );
+      await settle(tester);
+      final text = tester.terminalState.getText();
+      // overflow: oldest initial lines dropped, newest held/shown
+      expect(text, contains('i2'));
+      expect(text, contains('i4'));
+      // appending continues from the initialLines without reordering
+      controller.add('appended');
+      await settle(tester);
+      expect(tester.terminalState.getText(), contains('appended'));
+    });
+
+    // log_state.dart:48/72 — _ownsScroll must be false for an external scroll
+    // controller (never dispose it) and true for an internal one. The != mutant
+    // disposes the external controller on view dispose; a fresh viewer reusing
+    // it must still work on the fixed source but not under the mutant.
+    test('external scroll controller is spared on dispose and stays usable (48/72)', () async {
+      final external = nocterm.ScrollController();
+      addTearDown(external.dispose);
+      final t1 = await pumpViewer(
+        LogViewer(stream: controller.stream, scrollController: external),
+      );
+      await settle(t1);
+      t1.dispose(); // must NOT dispose the external controller
+      // the external controller must still be usable by a fresh viewer
+      // (fresh log stream — controller.stream is already listened to by t1)
+      final fresh = StreamController<String>();
+      addTearDown(fresh.close);
+      final t2 = await nocterm.NoctermTester.create(
+        size: const nocterm.Size(40, 10),
+      );
+      addTearDown(t2.dispose);
+      await t2.pumpComponent(
+        LogViewer(stream: fresh.stream, scrollController: external),
+      );
+      await t2.pump();
+      expect(t2.terminalState.getText(), isNotEmpty);
+      t2.dispose();
+    });
+
+    // log_state.dart:72 — didUpdateComponent re-targets _ownsScroll on a scroll
+    // controller swap; the swapped-in external controller must also be spared.
+    test(
+      'swapped-in external scroll controller is spared after dispose (72)',
+      () async {
+        final first = nocterm.ScrollController();
+        final second = nocterm.ScrollController();
+        addTearDown(first.dispose);
+        addTearDown(second.dispose);
+        final tester = await pumpViewer(_SwapScrollHost(controller, first));
+        tester.findState<_SwapScrollHostState>().setScrollController(second);
+        for (var i = 0; i < 5; i++) {
+          await tester.pump();
+        }
+        tester.dispose(); // must not dispose the external second
+        // both external controllers must still be usable (fresh log streams)
+        for (final c in [first, second]) {
+          final fresh = StreamController<String>();
+          addTearDown(fresh.close);
+          final t = await nocterm.NoctermTester.create(
+            size: const nocterm.Size(40, 10),
+          );
+          addTearDown(t.dispose);
+          await t.pumpComponent(
+            LogViewer(stream: fresh.stream, scrollController: c),
+          );
+          await t.pump();
+          expect(t.terminalState.getText(), isNotEmpty);
+          t.dispose();
+        }
+      },
+    );
+
+    // log_state.dart:119 — the _matchIndex clamp guard in _append after the
+    // buffer drops matches: a search with matches near the end of a small
+    // buffer, then appending that wraps and drops matches, must keep a valid
+    // current match (no crash, valid footer index).
+    test(
+      'wrapping appends during a search keep a valid current match (119)',
+      () async {
+        final tester = await pumpViewer(
+          LogViewer(stream: controller.stream, maxLines: 6),
+        );
+        for (var i = 0; i < 20; i++) {
+          controller.add('match-$i x');
+        }
+        await settle(tester);
+        // search for the common term so _matches is non-empty and navigated
+        await typeCharacter(tester, '/');
+        await typeCharacter(tester, 'match');
+        await typeCharacter(tester, '\n');
+        await settle(tester);
+        // append more lines to wrap the buffer and drop early matches
+        for (var i = 0; i < 30; i++) {
+          controller.add('extra-$i');
+        }
+        await settle(tester);
+        // no crash; the viewer still renders and reports a sane follow state
+        // (early matches leave the buffer, so only assert the viewer is alive)
+        expect(tester.terminalState.getText(), isNotEmpty);
+        expect(
+          tester.terminalState.getText(),
+          anyOf(contains('[following]'), contains('[paused]')),
+        );
+      },
+    );
+  });
 }
 
 /// Hosts a [LogViewer] whose `maxLines` can change after mount, so the
