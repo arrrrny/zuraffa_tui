@@ -67,21 +67,21 @@ dart test -j 2
 
 | ID | Package / Barrel | Feature Area | Public Surface | Core Assertions | Status |
 | -- | ---------------- | ------------ | -------------- | --------------- | ------ |
-| REQ-01 | `zuraffa_tui` / `zuraffa_tui.dart` | `core` & `runtime` | `Screen`, `StatefulScreen`, `TuiScreenState`, `ZuraffaTui`, `TuiRuntimeMetadata`, `TuiContextMetadata`, `MouseReporting`, `MouseReportingBackend`, `SignalBuilder`, `Ticker`, `TickerCancel`, `TickerSchedule`, `TickerPhase`, `TickerScope` | Context metadata, mouse reporting toggle, signal rebuilds, and ticker cancel/phase lifecycle work deterministically | PENDING |
-| REQ-02 | `zuraffa_tui` / `zuraffa_tui.dart` | `entry` & `edge` | `TuiEntry`, `TuiEntryConfig`, `TuiExitCode`, `TuiTerminal`, `TuiOutput`, `TuiSignals`, `TuiScreenRunner`, `ProcessTuiTerminal`, `StdioTuiOutput`, `ProcessTuiSignals`, `TuiException`, `TuiNonTtyException`, `TuiEngineInitException`, `TtyGuard`, `ResizeHandler` | `--help`/`--version` run without TTY; piped stdout returns non-zero with actionable error; terminal restores on exit/signal/error | PENDING |
-| REQ-03 | `zuraffa_tui` / `zuraffa_tui.dart` | `module` & `logging` | `TuiModule`, `TuiLog`, `TuiLogLevel` | `TuiModule` enforces non-TTY contract & idempotent `stop()`; `TuiLog` writes/rotates temp files and never writes stdout/stderr | PENDING |
-| REQ-04 | `zuraffa_tui` / `zuraffa_tui.dart` | `config` | `TuiConfig` (+ 4 companions), `TuiConfigKey`, `TuiConfigException`, `TuiConfigAccess` | Precedence CLI > env > file > defaults; `--help` renders; invalid values throw typed `TuiConfigException`; companion round-trip | PENDING |
-| REQ-05 | `zuraffa_tui` / `zuraffa_tui.dart` | `theme` | `TuiColor`, `TuiEmphasis`, `TuiSpacing`, `TuiStatusColors`, `ZuraffaTuiTheme` (+ 20 companions), `TuiColorBehavior`, `ZuraffaTuiThemeDefaults` | Default theme builds, color behavior helpers compute, all 5 Zorphy parents round-trip wire/`copyWith`/equality | PENDING |
-| REQ-06 | `zuraffa_tui` / `zuraffa_tui.dart` | `input` | `KeyBinding`, `KeyBindings` (+ 8 companions), `KeyBindingsBehavior`, `KeyAction`, `KeyScope`, `AppKeyScope`, `ScreenKeyScope`, `OverlayKeyScope`, `KeyDispatch`, `KeyConflict`, `KeyHint`, `KeyMap`, `ContextKeyHints`, `DisplayCells`, `CellPosition` | Layered scope precedence, prefix sequences, conflict reporting, live hints, and display-cell hit-testing | PENDING |
-| REQ-07 | `zuraffa_tui` / `zuraffa_tui.dart` | `routing` | `TuiApp`, `TuiAppState`, `TuiOverlayScope`, `HomeRoute`, `TuiScreenBuilder`, `TuiRouteRequest`, `TuiRouteIntent`, `TuiRoutePush`, `TuiRoutePop`, `TuiRouteReplace`, `TuiRouteOutcome`, `TuiRouteApply`, `TuiRoutePipeline`, `TuiSessionScope`, `TuiSessionContext` | Longest-prefix match with `argument`, deep-link `--route`, push/pop/replace intents, route- vs app-scoped overlays | PENDING |
-| REQ-08 | `zuraffa_tui` / `zuraffa_tui.dart` | `command` | `TuiCommand`, `TuiCommandRegistry`, `CommandState`, `CommandIdle`, `CommandRunning`, `CommandSuccess`, `CommandFailure`, `CommandRunPolicy`, `FlashKind`, `FlashNotice`, `FlashNotifier` | Command registry dispatch, run policy gating, full `CommandState` transitions, and `FlashNotifier` emission | PENDING |
-| REQ-09 | `zuraffa_tui` / `zuraffa_tui.dart` | `binding` | `BindingState`, `Binding`, `StreamPortBinding`, `RepositoryBinding`, `RequestPortBinding`, `HttpStreamStatus`, `HttpBackoff`, `HttpStreamResponse`, `HttpStreamTransport`, `IoHttpStreamTransport`, `HttpStreamSource`, `HttpStreamException`, `TuiRequestPort`, `TuiStreamPort` | Repository/request/stream bindings drive `BindingState`; loopback HTTP stream transport supports reconnect backoff | PENDING |
-| REQ-10 | `zuraffa_tui` / `zuraffa_tui.dart` | `terminal` | `TuiColorDepth`, `TuiCapabilities`, `TerminalCapabilities`, `TuiClipboardException`, `osc52Sequence`, `copyToClipboard`, `TuiGlyphs`, `osc8`, `UrlOpener`, `ProcessUrlOpener`, `ProcessStarter`, `openerCommand` | Color depth/capability detection, OSC 52 clipboard & OSC 8 hyperlink sequences, fake `ProcessStarter` URL opening | PENDING |
-| REQ-11 | `zuraffa_tui` / `zuraffa_tui.dart` | `text` | `DisplayUnit`, `displayWidth`, `clip`, `clipTail`, `pad`, `fit`, `wrap`, `displayUnits` | Handles ASCII, wide CJK/emoji, and ANSI escape sequences accurately across clip/pad/fit/wrap | PENDING |
-| REQ-12 | `zuraffa_tui` / `zuraffa_tui.dart` | `widgets` (display & nav) | `Table`, `DataTable`, `DataTableColumn`, `DataTableCell`, `Progress`, `Container`, `Scrollable`, `GridView`, `SelectableList`, `TreeStatus`, `TreeView`, `TabBar`, `TabPage`, `TabView`, `LinkText` + 19 `nocterm_plus` re-exports | Renders tables, data tables, progress, grids, trees, tabs, links, selectable lists without throwing | PENDING |
-| REQ-13 | `zuraffa_tui` / `zuraffa_tui.dart` | `widgets` (split & logs) | `SidebarDetail`, `SplitPane`, `SplitPaneSizing`, `SplitPaneFocus`, `LogSeverity`, `LogLine`, `LogLineParser`, `LogLineParsers`, `LogBuffer`, `LogViewer` | Resizable/collapsible `SplitPane` bounds, ring-buffered `LogBuffer`, structured log parsing, follow/filter in `LogViewer` | PENDING |
-| REQ-14 | `zuraffa_tui` / `zuraffa_tui.dart` | `widgets` (forms, overlays & chrome) | `TuiTextField`, `TuiFormField`, `TuiFormController`, `TuiFormScope`, `TuiForm`, `MultiSelect`, `NumberStepper`, `FlashSeverity`, `FlashMessage`, `FlashController`, `FlashHost`, `WheelDirection`, `MouseTarget`, `KeyHintEntry`, `KeyHintBar`, `TuiSeverity`, `StatusItem`, `StatusBar`, `CommandBuilder`, `OverlayKeyHandler`, `OverlayEntry`, `OverlayHostController`, `OverlayHost`, `ConfirmDialog` | Form validation/submit, multi-select, stepper, flash host, mouse wheel target, status/hint bars, overlay confirm dialog | PENDING |
-| REQ-15 | `zuraffa_tui` / `example/` | Pub.dev Compliance & Operator Console | `example/pubspec.yaml`, `example/main.dart`, `example/bin/zuraffa_tui_example.dart`, `example/test/example_verification_test.dart` | Resolves via `path: ../` with `publish_to: none`; operator console runs deterministically with zero TTY | PENDING |
+| REQ-01 | `zuraffa_tui` / `zuraffa_tui.dart` | `core` & `runtime` | `Screen`, `StatefulScreen`, `TuiScreenState`, `ZuraffaTui`, `TuiRuntimeMetadata`, `TuiContextMetadata`, `MouseReporting`, `MouseReportingBackend`, `SignalBuilder`, `Ticker`, `TickerCancel`, `TickerSchedule`, `TickerPhase`, `TickerScope` | Context metadata, mouse reporting toggle, signal rebuilds, and ticker cancel/phase lifecycle work deterministically | PASS |
+| REQ-02 | `zuraffa_tui` / `zuraffa_tui.dart` | `entry` & `edge` | `TuiEntry`, `TuiEntryConfig`, `TuiExitCode`, `TuiTerminal`, `TuiOutput`, `TuiSignals`, `TuiScreenRunner`, `ProcessTuiTerminal`, `StdioTuiOutput`, `ProcessTuiSignals`, `TuiException`, `TuiNonTtyException`, `TuiEngineInitException`, `TtyGuard`, `ResizeHandler` | `--help`/`--version` run without TTY; piped stdout returns non-zero with actionable error; terminal restores on exit/signal/error | PASS |
+| REQ-03 | `zuraffa_tui` / `zuraffa_tui.dart` | `module` & `logging` | `TuiModule`, `TuiLog`, `TuiLogLevel` | `TuiModule` enforces non-TTY contract & idempotent `stop()`; `TuiLog` writes/rotates temp files and never writes stdout/stderr | PASS |
+| REQ-04 | `zuraffa_tui` / `zuraffa_tui.dart` | `config` | `TuiConfig` (+ 4 companions), `TuiConfigKey`, `TuiConfigException`, `TuiConfigAccess` | Precedence CLI > env > file > defaults; `--help` renders; invalid values throw typed `TuiConfigException`; companion round-trip | PASS |
+| REQ-05 | `zuraffa_tui` / `zuraffa_tui.dart` | `theme` | `TuiColor`, `TuiEmphasis`, `TuiSpacing`, `TuiStatusColors`, `ZuraffaTuiTheme` (+ 20 companions), `TuiColorBehavior`, `ZuraffaTuiThemeDefaults` | Default theme builds, color behavior helpers compute, all 5 Zorphy parents round-trip wire/`copyWith`/equality | PASS |
+| REQ-06 | `zuraffa_tui` / `zuraffa_tui.dart` | `input` | `KeyBinding`, `KeyBindings` (+ 8 companions), `KeyBindingsBehavior`, `KeyAction`, `KeyScope`, `AppKeyScope`, `ScreenKeyScope`, `OverlayKeyScope`, `KeyDispatch`, `KeyConflict`, `KeyHint`, `KeyMap`, `ContextKeyHints`, `DisplayCells`, `CellPosition` | Layered scope precedence, prefix sequences, conflict reporting, live hints, and display-cell hit-testing | PASS |
+| REQ-07 | `zuraffa_tui` / `zuraffa_tui.dart` | `routing` | `TuiApp`, `TuiAppState`, `TuiOverlayScope`, `HomeRoute`, `TuiScreenBuilder`, `TuiRouteRequest`, `TuiRouteIntent`, `TuiRoutePush`, `TuiRoutePop`, `TuiRouteReplace`, `TuiRouteOutcome`, `TuiRouteApply`, `TuiRoutePipeline`, `TuiSessionScope`, `TuiSessionContext` | Longest-prefix match with `argument`, deep-link `--route`, push/pop/replace intents, route- vs app-scoped overlays | PASS |
+| REQ-08 | `zuraffa_tui` / `zuraffa_tui.dart` | `command` | `TuiCommand`, `TuiCommandRegistry`, `CommandState`, `CommandIdle`, `CommandRunning`, `CommandSuccess`, `CommandFailure`, `CommandRunPolicy`, `FlashKind`, `FlashNotice`, `FlashNotifier` | Command registry dispatch, run policy gating, full `CommandState` transitions, and `FlashNotifier` emission | PASS |
+| REQ-09 | `zuraffa_tui` / `zuraffa_tui.dart` | `binding` | `BindingState`, `Binding`, `StreamPortBinding`, `RepositoryBinding`, `RequestPortBinding`, `HttpStreamStatus`, `HttpBackoff`, `HttpStreamResponse`, `HttpStreamTransport`, `IoHttpStreamTransport`, `HttpStreamSource`, `HttpStreamException`, `TuiRequestPort`, `TuiStreamPort` | Repository/request/stream bindings drive `BindingState`; loopback HTTP stream transport supports reconnect backoff | PASS |
+| REQ-10 | `zuraffa_tui` / `zuraffa_tui.dart` | `terminal` | `TuiColorDepth`, `TuiCapabilities`, `TerminalCapabilities`, `TuiClipboardException`, `osc52Sequence`, `copyToClipboard`, `TuiGlyphs`, `osc8`, `UrlOpener`, `ProcessUrlOpener`, `ProcessStarter`, `openerCommand` | Color depth/capability detection, OSC 52 clipboard & OSC 8 hyperlink sequences, fake `ProcessStarter` URL opening | PASS |
+| REQ-11 | `zuraffa_tui` / `zuraffa_tui.dart` | `text` | `DisplayUnit`, `displayWidth`, `clip`, `clipTail`, `pad`, `fit`, `wrap`, `displayUnits` | Handles ASCII, wide CJK/emoji, and ANSI escape sequences accurately across clip/pad/fit/wrap | PASS |
+| REQ-12 | `zuraffa_tui` / `zuraffa_tui.dart` | `widgets` (display & nav) | `Table`, `DataTable`, `DataTableColumn`, `DataTableCell`, `Progress`, `Container`, `Scrollable`, `GridView`, `SelectableList`, `TreeStatus`, `TreeView`, `TabBar`, `TabPage`, `TabView`, `LinkText` + 19 `nocterm_plus` re-exports | Renders tables, data tables, progress, grids, trees, tabs, links, selectable lists without throwing | PASS |
+| REQ-13 | `zuraffa_tui` / `zuraffa_tui.dart` | `widgets` (split & logs) | `SidebarDetail`, `SplitPane`, `SplitPaneSizing`, `SplitPaneFocus`, `LogSeverity`, `LogLine`, `LogLineParser`, `LogLineParsers`, `LogBuffer`, `LogViewer` | Resizable/collapsible `SplitPane` bounds, ring-buffered `LogBuffer`, structured log parsing, follow/filter in `LogViewer` | PASS |
+| REQ-14 | `zuraffa_tui` / `zuraffa_tui.dart` | `widgets` (forms, overlays & chrome) | `TuiTextField`, `TuiFormField`, `TuiFormController`, `TuiFormScope`, `TuiForm`, `MultiSelect`, `NumberStepper`, `FlashSeverity`, `FlashMessage`, `FlashController`, `FlashHost`, `WheelDirection`, `MouseTarget`, `KeyHintEntry`, `KeyHintBar`, `TuiSeverity`, `StatusItem`, `StatusBar`, `CommandBuilder`, `OverlayKeyHandler`, `OverlayEntry`, `OverlayHostController`, `OverlayHost`, `ConfirmDialog` | Form validation/submit, multi-select, stepper, flash host, mouse wheel target, status/hint bars, overlay confirm dialog | PASS |
+| REQ-15 | `zuraffa_tui` / `example/` | Pub.dev Compliance & Operator Console | `example/pubspec.yaml`, `example/main.dart`, `example/bin/zuraffa_tui_example.dart`, `example/test/example_verification_test.dart` | Resolves via `path: ../` with `publish_to: none`; operator console runs deterministically with zero TTY | PASS |
 
 ### REQ-01: Core Screens & Runtime Utilities
 
@@ -300,3 +300,35 @@ dart test -j 2
 
 | Req ID | Owning Repo | Misfire Summary | Issue (`/oracle-create-issue`) | Workaround / Status |
 | ------ | ----------- | --------------- | ------------------------------ | ------------------- |
+
+## 7. Final Verification (Build Complete)
+
+No misfires required a workaround. Six mismatches during implementation were
+example-harness defects, not package defects, and were fixed in `example/`:
+
+| Req ID | Harness Defect | Fix |
+| ------ | ------------- | --- |
+| REQ-02/09/10/11 | `checkEquals` compared `List`/`Set` by identity | Deep structural `checkEquals` in `req_runner.dart` |
+| REQ-05 | `TuiColorBehavior.rgbOf('bad')` is valid 3-digit hex (`0xBBAADD`) | Asserted the documented behavior; invalid input now uses `zzzzzz` |
+| REQ-09 | Dart `HttpServer` buffers SSE until close, so the live status raced | Harness sets `response.bufferOutput = false`, holds the SSE open until cancel, and disposes the source in `finally` |
+| REQ-12 | Buffer marks wide-glyph continuation cells with `\u200B`; frame text showed `你 好` | Harness skips the continuation marker |
+| REQ-14 | `Column` centers children, so a fixed `x=1` missed `MouseTarget` | Mouse x computed from the rendered frame |
+| REQ-15 | `type('enter')` typed the letters instead of pressing Enter | `press('enter')` in the console check |
+
+All 167 primary symbols listed in Section 4 appear in the example code (checked
+against the `Public Surface Covered` lists).
+
+```sh
+cd example
+dart pub get
+dart format --output=none --set-exit-if-changed .
+dart analyze --fatal-infos
+dart run bin/zuraffa_tui_example.dart
+dart test -j 2
+```
+
+Observed results: format clean, `dart analyze --fatal-infos` reports
+`No issues found!`, the runner prints `[PASS] REQ-01..REQ-15` and
+`ALL CHECKS PASSED (15 requirements)` (exit 0), and `dart test -j 2` reports
+`All tests passed!` (16 tests). `dart run main.dart --help` exits 0 with the
+usage text (verified non-interactively).
