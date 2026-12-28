@@ -66,11 +66,13 @@
     <regex pattern="if \(_matchIndex >= _matches\.length\) _matchIndex = _matches\.length - 1;"/>
 
     <!-- log_state.dart:45/46 remove the initState invariant assert
-         `assert(dropped == null || _buffer.droppedCount > 0)`.
-         LogBuffer.add increments droppedCount whenever it drops a line, so the
-         assert holds for every reachable input and removing it cannot change
-         observable behavior (debug-assert removal). Equivalent. -->
-    <regex pattern="assert\(dropped == null \|\| _buffer\.droppedCount > 0\);"/>
+         `assert(dropped == null || _buffer.droppedCount > 0)` (the removeVoidCall2
+         mutant spans lines 45-46, range 70-130). LogBuffer.add increments
+         droppedCount whenever it drops a line, so the assert holds for every
+         reachable input and removing it cannot change observable behavior
+         (debug-assert removal). No other mutants exist on lines 45-46, so this
+         block-scoped exclusion does not over-exclude. Equivalent. -->
+    <regex pattern="final dropped = _buffer\.add\(component\.parser\(raw, _nextIndex\+\+\)\);\s+assert\(dropped == null \|\| _buffer\.droppedCount > 0\);"/>
 
     <!-- log_state.dart:314 `identical(line, current)` argument swap.
          identical is symmetric, so swapping arguments is a no-op. Equivalent.
