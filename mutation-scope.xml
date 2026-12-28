@@ -46,12 +46,16 @@
          _matches empty AND _matchIndex >= 0, but every path that empties
          _matches (lines 114, 119, 134 _rebuildMatches, 123) resets
          _matchIndex to -1, so that state is unreachable and or_0 is
-         equivalent. This exclusion is NARROW (matches only the `||` operator
-         together with the `isEmpty` operand) so it does NOT exclude the four
-         killable ||-family mutants on the same line, which mutate the
-         operands (before/after the operator) and stay covered by the 35
+         equivalent. The regex is pinned to the `||` operator ALONE (a
+         lookbehind on the left operand, zero-width, so the match span is the
+         two operator characters and not the operand text): a source-line
+         contains-regex like the previous `_matches\.isEmpty \|\|` swept in the
+         four killable ||-family mutants that rewrite the operands or the
+         chain, because their generation positions fell inside the operand
+         span too. Pinning the span to the operator excludes or_0 only; the
+         four operands keep their own positions and stay covered by the 35
          killer test. -->
-    <regex pattern="_matches\.isEmpty \|\|"/>
+    <regex pattern="(?&lt;=_matches\.isEmpty )\|\|"/>
 
     <!-- log_state.dart:55/56 remove `super.didUpdateComponent(old)`.
          nocterm's base StatefulComponent.didUpdateComponent is an empty no-op
