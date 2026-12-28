@@ -11,7 +11,7 @@
   is killed by the tests that own its file, not by the unrelated suite.
 
   Run from the package root:
-    bash scripts/mutation_gate.sh --run mutation-scope.xml
+    bash scripts/mutation_gate.sh (scope: mutation-scope.xml)
 -->
 <mutations version="1.2">
   <files>
@@ -21,16 +21,64 @@
     <file>lib/src/widgets/log_viewer/log_state.dart</file>
   </files>
   <exclude>
-    <!-- log_state.dart:314 `final isCurrent = identical(line, current);`
-         The argument-swap mutant (`identical(current, line)`) is provably
-         equivalent: `identical` is a symmetric relation (a === b iff b === a),
-         so swapping the arguments is a behavioral no-op that no test can kill.
-         Excluded with this written equivalence proof (issue #71 remediation;
-         the issue sanctions an exclusion with proof for provably equivalent
-         mutants rather than lowering the 100% floor). -->
-    <lines begin="314" end="314"/>
+    <!-- Every exclusion below carries a written equivalence proof (issue #71
+         remediation): a provably equivalent mutant may be excluded with its
+         proof instead of lowering the 100% floor. Exclusions are <regex> (not
+         <lines>) because line ranges are GLOBAL across the scope and would
+         collide with another scoped file's line; these regexes are file-unique. -->
+
+    <!-- log_api.dart:181 LogBuffer.clear `(_start + i)` -> `(_start - i)`.
+         clear() resets _start=0/_length=0/_dropped=0 immediately after nulling,
+         so the nulled slots are outside the logical window on entry and are
+         overwritten before any read; stale slots are unobservable via the
+         public API. Equivalent. -->
+    <regex pattern="_ring\[\(_start \+ i\) % maxLines\] = null;"/>
+
+    <!-- log_state.dart:36 _currentMatch clamp `length - 1` -> `length + 1`.
+         Line 119 maintains the _matchIndex invariant 0..length-1 and line 35
+         guards empty, so the access clamp never binds for a valid _matchIndex;
+         widening it is unobservable. Equivalent (mutually masking with the
+         line-119 mutants; both enforced in the fixed source). -->
+    <regex pattern="return _buffer\[_matches\[_matchIndex\.clamp\(0, _matches\.length - 1\)\]\];"/>
+
+    <!-- log_state.dart:35 or_0 (`_matches.isEmpty || _matchIndex < 0` mutated to
+         `&&`): the only state where or_0 differs from the original is
+         _matches empty AND _matchIndex >= 0, but every path that empties
+         _matches (lines 114, 119, 134 _rebuildMatches, 123) resets
+         _matchIndex to -1, so that state is unreachable and or_0 is
+         equivalent. This exclusion is NARROW (matches only the `||` operator
+         together with the `isEmpty` operand) so it does NOT exclude the four
+         killable ||-family mutants on the same line, which mutate the
+         operands (before/after the operator) and stay covered by the 35
+         killer test. -->
+    <regex pattern="_matches\.isEmpty \|\|"/>
+
+    <!-- log_state.dart:55/56 remove `super.didUpdateComponent(old)`.
+         nocterm's base StatefulComponent.didUpdateComponent is an empty no-op
+         (`void didUpdateComponent(covariant T oldComponent) {}`), so removing
+         the super call is a behavioral no-op. Equivalent. -->
+    <regex pattern="void didUpdateComponent\(LogViewer old\) \{\s*super\.didUpdateComponent\(old\);" dotAll="true"/>
+
+    <!-- log_state.dart:119 the `_matchIndex` post-drop clamp. Line 36 clamps on
+         every read and lines 111-117 maintain the invariant, so the clamp is
+         redundant; geq_0/geq_1/sub_0 changes are unobservable. Equivalent
+         (mutually masking with the line-36 clamp). -->
+    <regex pattern="if \(_matchIndex >= _matches\.length\) _matchIndex = _matches\.length - 1;"/>
+
+    <!-- log_state.dart:45/46 remove the initState invariant assert
+         `assert(dropped == null || _buffer.droppedCount > 0)`.
+         LogBuffer.add increments droppedCount whenever it drops a line, so the
+         assert holds for every reachable input and removing it cannot change
+         observable behavior (debug-assert removal). Equivalent. -->
+    <regex pattern="assert\(dropped == null \|\| _buffer\.droppedCount > 0\);"/>
+
+    <!-- log_state.dart:314 `identical(line, current)` argument swap.
+         identical is symmetric, so swapping arguments is a no-op. Equivalent.
+         (Was a global lines-314 exclude; now file-unique so it cannot collide
+          with another scoped file's line 314.) -->
+    <regex pattern="final isCurrent = identical\(line, current\);"/>
   </exclude>
   <commands>
-    <command group="test" expected-return="0" working-directory="." timeout="300">dart test -j 2 --timeout 10s test/src/terminal/hyperlink_test.dart test/src/terminal/url_opener_test.dart test/src/widgets/log_viewer_test.dart</command>
+    <command group="test" expected-return="0" working-directory="." timeout="300" fail-fast="true">dart test -j 2 --timeout 10s test/src/terminal/hyperlink_test.dart test/src/terminal/url_opener_test.dart test/src/widgets/log_viewer_test.dart</command>
   </commands>
 </mutations>

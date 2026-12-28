@@ -31,6 +31,50 @@ Future<void> settle(nocterm.NoctermTester tester) async {
 }
 
 void main() {
+  // log_state.dart:308 — `if (_needle.isEmpty)` guards an infinite loop in
+  // _buildLineText (an empty needle makes indexOf('') return `start` forever,
+  // so the inverted mutant never returns and spins). The mutant inverts the
+  // guard, so a NON-empty needle wrongly renders the line as plain Text with
+  // no match highlight. Mount an EMPTY viewer (no lines => no empty-needle
+  // render, so the mutant cannot hang), set a non-empty needle by typing, then
+  // add a matching line: the fixed source highlights it, the mutant renders it
+  // plain -> the highlight assertion fails fast (no hang). Kills 308.
+  test(
+    '308: non-empty search highlights a match (kills inverted empty guard)',
+    () async {
+      final controller = StreamController<String>();
+      addTearDown(controller.close);
+      final tester = await nocterm.NoctermTester.create(
+        size: const nocterm.Size(40, 10),
+      );
+      addTearDown(tester.dispose);
+      await tester.pumpComponent(LogViewer(stream: controller.stream));
+      await tester.pump();
+      await typeCharacter(tester, '/');
+      for (final c in 'alpha'.split('')) {
+        await typeCharacter(tester, c);
+      }
+      await tester.sendKey(nocterm.LogicalKey.enter);
+      await tester.pump();
+      controller.add('alpha match here');
+      await tester.pump();
+      await tester.pump();
+      await tester.pump();
+      final styled = tester.terminalState.getStyledText();
+      expect(
+        styled.any(
+          (s) =>
+              s.text.toLowerCase().contains('alpha') &&
+              (s.style.backgroundColor == nocterm.Colors.yellow ||
+                  s.style.reverse == true),
+        ),
+        isTrue,
+        reason:
+            'the matched token must be highlighted (308 mutant renders plain)',
+      );
+    },
+  );
+
   group('LogBuffer', () {
     test('drops the oldest lines past maxLines and counts them', () {
       final buffer = LogBuffer(maxLines: 3);
@@ -1156,6 +1200,93 @@ void main() {
         );
       },
     );
+
+    // log_state.dart:35 ||-family mutants (`!( _matches.isEmpty ) || ...`,
+    // `_matches.isEmpty || !(_matchIndex < 0)`, etc.) return null from
+    // _currentMatch when _matches is NON-empty and _matchIndex >= 0, so the
+    // current match is not rendered reversed. A real multi-match search with
+    // the current on the first match must show it reversed. The needle is set
+    // BEFORE any line exists (empty buffer), so this test does not hang under
+    // the 308 mutant either (no empty-needle line render).
+    test(
+      '35: current match is rendered reversed after a multi-match search',
+      () async {
+        final tester = await pumpViewer(LogViewer(stream: controller.stream));
+        await typeCharacter(tester, '/');
+        for (final c in 'alpha'.split('')) {
+          await typeCharacter(tester, c);
+        }
+        await tester.sendKey(nocterm.LogicalKey.enter);
+        for (var i = 0; i < 5; i++) {
+          controller.add('alpha-$i');
+        }
+        await settle(tester);
+        final styled = tester.terminalState.getStyledText();
+        expect(
+          styled.any((s) => s.style.reverse == true),
+          isTrue,
+          reason: 'the current match must be reversed (35 ||-family mutants return null)',
+        );
+      },
+    );
+
+    // log_state.dart:48/72 eq_0 invert `_ownsScroll = component.scrollController
+    // == null`, making the viewer dispose an EXTERNAL scroll controller. A spy
+    // counting dispose calls observes that directly (a re-attach check would
+    // not: nocterm tolerates a disposed controller). Both tests mount EMPTY
+    // viewers (no lines), so they do not hang under the 308 mutant either.
+    test(
+      '48: external scroll controller is not disposed on viewer dispose',
+      () async {
+        final spy = _SpyScrollController();
+        final tester = await pumpViewer(
+          LogViewer(stream: controller.stream, scrollController: spy),
+        );
+        await settle(tester);
+        tester.dispose(); // must NOT dispose the external spy (48 eq_0)
+        expect(
+          spy.disposeCount,
+          0,
+          reason: 'external controller must not be disposed (48)',
+        );
+      },
+    );
+
+    test('72: scrollController swap does not orphan-dispose the prior external (72 eq_0)', () async {
+      final first = _SpyScrollController();
+      final second = _SpyScrollController();
+      final third = _SpyScrollController();
+      final tester = await pumpViewer(_SwapScrollHost(controller, first));
+      await settle(tester);
+      final host = tester.findState<_SwapScrollHostState>();
+      host.setScrollController(second);
+      for (var i = 0; i < 5; i++) {
+        await tester.pump();
+      }
+      host.setScrollController(third);
+      for (var i = 0; i < 5; i++) {
+        await tester.pump();
+      }
+      // After the first swap the viewer must NOT have taken ownership of
+      // `second` (line 72 keeps _ownsScroll false for an external controller);
+      // otherwise the next swap's line-71 dispose would destroy it (72 eq_0).
+      expect(
+        second.disposeCount,
+        0,
+        reason: 'swap must not orphan-dispose the prior external (72)',
+      );
+      expect(
+        first.disposeCount,
+        0,
+        reason: 'first external must not be disposed',
+      );
+      expect(
+        third.disposeCount,
+        0,
+        reason: 'third external must not be disposed',
+      );
+      tester.dispose();
+    });
   });
 }
 
@@ -1208,4 +1339,16 @@ class _SwapScrollHostState extends nocterm.State<_SwapScrollHost> {
   @override
   nocterm.Component build(nocterm.BuildContext context) =>
       LogViewer(stream: component.controller.stream, scrollController: _scroll);
+}
+
+/// A [ScrollController] that counts how often it is disposed, so a test can
+/// tell whether the LogViewer wrongly disposed an EXTERNAL controller.
+class _SpyScrollController extends nocterm.ScrollController {
+  int disposeCount = 0;
+
+  @override
+  void dispose() {
+    disposeCount++;
+    super.dispose();
+  }
 }
