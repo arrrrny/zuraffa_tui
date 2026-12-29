@@ -917,22 +917,27 @@ void main() {
     // itself populated the lines correctly). Fixed by subscribing to the
     // group stream so the mount/teardown path is the same as every other
     // test in the group. Must pass once fixed, without hanging.
-    test('initialLines populate a non-full buffer (initState assert path)', () async {
-      final tester = await nocterm.NoctermTester.create(
-        size: const nocterm.Size(40, 10),
-      );
-      addTearDown(tester.dispose);
-      await tester.pumpComponent(LogViewer(
-        stream: controller.stream,
-        initialLines: const ['first', 'second'],
-        follow: false,
-        focused: false,
-      ));
-      await tester.pump();
-      final text = tester.terminalState.getText();
-      expect(text, contains('first'));
-      expect(text, contains('second'));
-    });
+    test(
+      'initialLines populate a non-full buffer (initState assert path)',
+      () async {
+        final tester = await nocterm.NoctermTester.create(
+          size: const nocterm.Size(40, 10),
+        );
+        addTearDown(tester.dispose);
+        await tester.pumpComponent(
+          LogViewer(
+            stream: controller.stream,
+            initialLines: const ['first', 'second'],
+            follow: false,
+            focused: false,
+          ),
+        );
+        await tester.pump();
+        final text = tester.terminalState.getText();
+        expect(text, contains('first'));
+        expect(text, contains('second'));
+      },
+    );
   });
 
   group('LogLineParsers', () {
