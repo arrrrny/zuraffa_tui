@@ -31,7 +31,7 @@ repository is cut at `8.0.0-dev.40`.
 ```yaml
 dependencies:
   zuraffa_core: ^8.0.0-dev.40
-  zuraffa_tui: ^8.0.0-dev.70
+  zuraffa_tui: ^8.0.0-dev.72
 ```
 
 ## Compatibility: `equatable` 2 vs 3
