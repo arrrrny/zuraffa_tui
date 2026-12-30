@@ -242,7 +242,7 @@ final class TuiConfig implements ZorphyValueBase, ZorphyBoundedWireEncodable {
 abstract interface class TuiConfigCopyWith {
   TuiConfig call({
     Map<String, String>? values,
-    String? configFile,
+    Object? configFile = _sentinel,
     bool? helpRequested,
   });
 }
